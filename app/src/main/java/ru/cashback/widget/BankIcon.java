@@ -7,12 +7,17 @@ import java.util.Locale;
 final class BankIcon {
     private static final int[] COLORS={0xff5b60da,0xffd73269,0xff006e91,0xff147747,
             0xffb94a20,0xff8c46bc,0xff315cca,0xff146969};
-    static Bitmap of(String bank) {
+    static Bitmap of(android.content.Context context,String bank) {
         Bitmap image=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(image);
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         String id=Book.key(bank).replaceAll("[^а-яa-z0-9]","");
-        if (id.matches("тбанк|тинькофф.*|tbank|tinkoff.*|тбан[кk]|т")) {
+        IconPack.Badge custom=IconPack.current(context).find(bank);
+        if (custom!=null) {
+            p.setColor(custom.color);
+            c.drawRoundRect(6,6,90,90,22,22,p);
+            letter(c,p,custom.initials,custom.initials.length()==1?57:custom.initials.length()==2?40:30,custom.ink);
+        } else if (id.matches("тбанк|тинькофф.*|tbank|tinkoff.*|тбан[кk]|т")) {
             p.setColor(0xffffdc33);
             Path shield=new Path();
             shield.moveTo(5,5); shield.lineTo(91,5); shield.lineTo(91,50);

@@ -21,9 +21,21 @@ public final class FeedbackActivity extends Activity {
         setContentView(R.layout.feedback);
         message=findViewById(R.id.message);
         findViewById(R.id.issues).setOnClickListener(v->withText(this::confirmIssue));
+        findViewById(R.id.community).setOnClickListener(v->openCommunity());
         findViewById(R.id.share).setOnClickListener(v->withText(this::share));
         findViewById(R.id.copy).setOnClickListener(v->withText(this::copy));
         findViewById(R.id.back).setOnClickListener(v->finish());
+    }
+
+    static Intent communityIntent() {
+        return new Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/keshaback_group"));
+    }
+
+    private void openCommunity() {
+        try { startActivity(communityIntent()); }
+        catch (ActivityNotFoundException | SecurityException ex) {
+            Toast.makeText(this,"Откройте @keshaback_group в Telegram",Toast.LENGTH_LONG).show();
+        }
     }
 
     private void withText(java.util.function.Consumer<String> action) {

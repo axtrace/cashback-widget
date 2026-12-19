@@ -11,6 +11,7 @@ public final class OfferService extends RemoteViewsService {
     @Override public RemoteViewsFactory onGetViewFactory(Intent intent) {
         boolean banks=intent.getBooleanExtra("banks",false);
         int size=Math.min(2,Math.max(0,intent.getIntExtra("size",1)));
+        Book.Order order=Book.Order.read(intent.getStringExtra("order"));
         String filter=intent.getStringExtra("filter");
         boolean narrow=intent.getBooleanExtra("narrow",false);
         int sp=(narrow?new int[]{12,13,16}:new int[]{12,14,18})[size];
@@ -21,7 +22,7 @@ public final class OfferService extends RemoteViewsService {
             public void onCreate() { onDataSetChanged(); }
             public void onDestroy() { rows=Collections.emptyList(); }
             public void onDataSetChanged() {
-                try { rows=Book.rows(Store.load(OfferService.this),banks,LocalDate.now(),filter==null?"":filter); }
+                try { rows=Book.rows(Store.load(OfferService.this),banks,LocalDate.now(),filter==null?"":filter,order); }
                 catch (IllegalStateException ex) { rows=Collections.emptyList(); }
             }
             public int getCount() {return rows.size();}
@@ -41,7 +42,7 @@ public final class OfferService extends RemoteViewsService {
                 v.setTextViewTextSize(R.id.title,TypedValue.COMPLEX_UNIT_SP,sp);
                 v.setTextViewTextSize(R.id.rate,TypedValue.COMPLEX_UNIT_SP,sp);
                 v.setTextViewTextSize(R.id.detail,TypedValue.COMPLEX_UNIT_SP,Math.max(11,sp-3));
-                v.setImageViewBitmap(R.id.bank,BankIcon.of(line.bank));
+                v.setImageViewBitmap(R.id.bank,BankIcon.of(OfferService.this,line.bank));
                 v.setContentDescription(R.id.bank,line.bank+(line.card.isEmpty()?"":", "+line.card));
                 v.setOnClickFillInIntent(R.id.row,new Intent().putExtra("group",line.group));
                 return v;

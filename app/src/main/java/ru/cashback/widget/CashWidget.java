@@ -57,7 +57,7 @@ public class CashWidget extends AppWidgetProvider {
         schedule(c);
     }
     @Override public void onDeleted(Context c,int[] widgets) {
-        for (int id : widgets) Store.prefs(c).edit().remove("banks"+id).remove("filter"+id).remove("size"+id).apply();
+        for (int id : widgets) Store.prefs(c).edit().remove("banks"+id).remove("filter"+id).remove("size"+id).remove("order"+id).apply();
     }
     @Override public void onDisabled(Context c) { schedule(c); }
 
@@ -84,7 +84,7 @@ public class CashWidget extends AppWidgetProvider {
         boolean all=name.isEmpty();
         item.setViewVisibility(R.id.all,all?View.VISIBLE:View.GONE);
         item.setViewVisibility(R.id.brand,all?View.GONE:View.VISIBLE);
-        if (!all) item.setImageViewBitmap(R.id.brand,BankIcon.of(name));
+        if (!all) item.setImageViewBitmap(R.id.brand,BankIcon.of(c,name));
         item.setContentDescription(R.id.filter,(all?"Все":name)+(active?", выбрано":""));
         item.setViewVisibility(R.id.indicator,active?View.VISIBLE:View.INVISIBLE);
         Intent switcher=new Intent(c,CashWidget.class).setAction(MODE)
@@ -133,9 +133,10 @@ public class CashWidget extends AppWidgetProvider {
                 PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
         v.setOnClickPendingIntent(R.id.empty,PendingIntent.getActivity(c,id,
                 new Intent(c,MainActivity.class).setAction("OPEN"),PendingIntent.FLAG_IMMUTABLE));
+        String order=p.getString("order"+id,Book.Order.GENERAL.name());
         Intent data=new Intent(c,OfferService.class).putExtra("banks",banks).putExtra("filter",filter)
-                .putExtra("size",size).putExtra("narrow",narrow)
-                .setData(Uri.parse("cashback://v3/"+id+"/"+banks+"/"+size+"/"+narrow+"/"+Uri.encode(filter)));
+                .putExtra("order",order).putExtra("size",size).putExtra("narrow",narrow)
+                .setData(Uri.parse("cashback://v4/"+order+"/"+id+"/"+banks+"/"+size+"/"+narrow+"/"+Uri.encode(filter)));
         v.setRemoteAdapter(R.id.list,data);
         v.setEmptyView(R.id.list,R.id.empty);
         Intent browse=new Intent(c,MainActivity.class).setAction("DETAIL").putExtra("banks",banks)

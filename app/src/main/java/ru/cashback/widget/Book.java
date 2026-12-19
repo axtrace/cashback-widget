@@ -78,8 +78,13 @@ final class Book {
 
     static String percent(Offer o) { return o.rate.replace('.', ',') + "%"; }
 
+    private static String effectiveKind(Offer o) {
+        return "Категория".equals(o.kind) && merchant(o.category) ? "Партнёр" : o.kind;
+    }
+
     static String name(Offer o) {
-        return "Категория".equals(o.kind) ? o.category : o.kind + " · " + o.category;
+        String kind=effectiveKind(o);
+        return "Категория".equals(kind) ? o.category : kind + " · " + o.category;
     }
 
     static String describe(Offer o) {
@@ -89,7 +94,7 @@ final class Book {
 
     enum Match { DISTINCT, IDENTICAL, CHECK }
     static Match compare(Offer a, Offer b) {
-        if (!a.kind.equals(b.kind) || !key(a.category).equals(key(b.category)) || !key(a.bank).equals(key(b.bank))
+        if (!effectiveKind(a).equals(effectiveKind(b)) || !key(a.category).equals(key(b.category)) || !key(a.bank).equals(key(b.bank))
                 || before(a.end,b.start) || before(b.end,a.start)) return Match.DISTINCT;
         if (!key(a.card).equals(key(b.card)))
             return a.card.isEmpty() || b.card.isEmpty() ? Match.CHECK : Match.DISTINCT;
@@ -116,7 +121,49 @@ final class Book {
         Group(String name) { this.name = name; }
     }
 
+    enum Order {
+        GENERAL("Сначала общее"), RATE("По проценту"), ALPHA("По алфавиту");
+        final String title;
+        Order(String title) { this.title=title; }
+        static Order read(String name) {
+            for (Order o:values()) if (o.name().equals(name)) return o;
+            return GENERAL;
+        }
+    }
+
+    private static final java.util.regex.Pattern MERCHANT=java.util.regex.Pattern.compile(
+            "(?:в )?(?:аскон[аеы]|askona|ascona)(?:\\.ru)?");
+    private static final java.util.regex.Pattern UNIVERSAL = java.util.regex.Pattern.compile(
+            "(?:(?:к[еэ]шб[еэ]к )?(?:(?:на|за) )?(?:(?:все|любые) (?:покупки|категории|товары|траты|расходы|оплаты)(?: по карте)?|все|все остальное)|во всех категориях|за любую покупку|на любую покупку|все остальное|all purchases|everything)");
+    static boolean merchant(String title) {
+        return MERCHANT.matcher(key(title).replaceAll("[«»\"“”]","")).matches();
+    }
+    private static int tier(Offer o) {
+        if (!"Категория".equals(o.kind) || merchant(o.category)) return 2;
+        String label=key(o.category).replaceAll("[.!]+$","");
+        return UNIVERSAL.matcher(label).matches()?0:1;
+    }
+    private static int byRate(Offer a,Offer b) {
+        return new BigDecimal(b.rate.replace(',','.')).compareTo(new BigDecimal(a.rate.replace(',','.')));
+    }
+    private static int categoryOrder(Offer a,Offer b,Order order,Collator ru) {
+        if (order==Order.GENERAL) {
+            int rank=Integer.compare(tier(a),tier(b));
+            if (rank!=0) return rank;
+        }
+        if (order!=Order.ALPHA) {
+            int rate=byRate(a,b);
+            if (rate!=0) return rate;
+        }
+        int title=ru.compare(a.category.trim(),b.category.trim());
+        return title!=0 ? title : byRate(a,b);
+    }
+
     static List<Group> groups(List<Offer> saved, boolean banks, LocalDate day) {
+        return groups(saved,banks,day,Order.GENERAL);
+    }
+
+    static List<Group> groups(List<Offer> saved, boolean banks, LocalDate day,Order order) {
         Map<String,Group> map = new LinkedHashMap<>();
         for (Offer o : saved) {
             if (!active(o, day)) continue;
@@ -125,19 +172,16 @@ final class Book {
         }
         List<Group> list = new ArrayList<>(map.values());
         Collator ru = Collator.getInstance(new Locale("ru"));
-        list.sort((a,b) -> {
-            int byType = banks ? 0 : Boolean.compare(!a.offers.get(0).kind.equals("Категория"),
-                    !b.offers.get(0).kind.equals("Категория"));
-            return byType!=0 ? byType : ru.compare(a.name, b.name);
-        });
+        ru.setStrength(Collator.SECONDARY);
+        // Вначале находим лучшую ставку внутри каждой категории, затем упорядочиваем группы.
         for (Group group : list) group.offers.sort((a,b) -> {
-            int byName = banks ? ru.compare(key(a.category),key(b.category)) : 0;
-            if (byName != 0) return byName;
-            int byRate = new BigDecimal(b.rate).compareTo(new BigDecimal(a.rate));
-            if (byRate != 0) return byRate;
-            int byTerms = Boolean.compare(!a.condition.isEmpty(), !b.condition.isEmpty());
-            return byTerms != 0 ? byTerms : ru.compare(account(a), account(b));
+            int rank=banks ? categoryOrder(a,b,order,ru) : byRate(a,b);
+            if (rank!=0) return rank;
+            int byTerms=Boolean.compare(!a.condition.isEmpty(),!b.condition.isEmpty());
+            return byTerms!=0 ? byTerms : ru.compare(account(a),account(b));
         });
+        list.sort((a,b)->banks ? ru.compare(a.name,b.name)
+                : categoryOrder(a.offers.get(0),b.offers.get(0),order,ru));
         return list;
     }
 
@@ -192,10 +236,14 @@ final class Book {
     }
 
     static List<Row> rows(List<Offer> saved,boolean banks,LocalDate date,String selected) {
+        return rows(saved,banks,date,selected,Order.GENERAL);
+    }
+
+    static List<Row> rows(List<Offer> saved,boolean banks,LocalDate date,String selected,Order order) {
         List<Offer> filtered=new ArrayList<>();
         for (Offer o:saved) if (selected.isEmpty() || key(o.bank).equals(key(selected))) filtered.add(o);
         List<Row> rows=new ArrayList<>();
-        for (Group g:groups(filtered,banks,date)) {
+        for (Group g:groups(filtered,banks,date,order)) {
             for (int i=0;i<(banks?g.offers.size():1);i++) {
                 rows.add(new Row(g,g.offers.get(i),banks,i==0 && selected.isEmpty(),date));
             }

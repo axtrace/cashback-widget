@@ -1,16 +1,18 @@
 <resources>
+    <style name="KeshaTheme" parent="AppTheme"/>
+    <color name="sky">#152B50</color>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowBackground">#F3F6F5</item>
-        <item name="android:colorAccent">#006858</item>
-        <item name="android:statusBarColor">#F3F6F5</item>
+        <item name="android:windowBackground">#F2F6FB</item>
+        <item name="android:colorAccent">#006B57</item>
+        <item name="android:statusBarColor">#F2F6FB</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:navigationBarColor">#122F32</item>
+        <item name="android:navigationBarColor">#142C4B</item>
     </style>
-    <string name="widget_2x2">Кэшбэк 2×2</string>
-    <string name="widget_4x2">Кэшбэк 4×2</string>
-    <string name="widget_4x3">Кэшбэк 4×3</string>
-    <string name="widget_4x4">Кэшбэк 4×4</string>
+    <string name="widget_2x2">Кеша 2×2</string>
+    <string name="widget_4x2">Кеша 4×2</string>
+    <string name="widget_4x3">Кеша 4×3</string>
+    <string name="widget_4x4">Кеша 4×4</string>
     <string name="description_2x2">Небольшой список с прокруткой</string>
     <string name="description_4x2">Широкий виджет для двух рядов ячеек</string>
     <string name="description_4x4">Больше предложений на одном экране</string>

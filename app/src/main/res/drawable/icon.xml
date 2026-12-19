@@ -1,7 +1,4 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="96dp"
-    android:viewportWidth="96" android:viewportHeight="96">
-    <path android:fillColor="#123434" android:pathData="M24,0 H72 Q96,0 96,24 V72 Q96,96 72,96 H24 Q0,96 0,72 V24 Q0,0 24,0"/>
-    <path android:fillColor="#8BF1C7" android:pathData="M18,27 Q18,20 25,20 H71 Q78,20 78,27 V69 Q78,76 71,76 H25 Q18,76 18,69 Z"/>
-    <path android:strokeColor="#123434" android:strokeWidth="6" android:strokeLineCap="round"
-        android:pathData="M36,63 L60,33 M35,36 a3,3 0,1 0,0.01 0 M61,60 a3,3 0,1 0,0.01 0"/>
-</vector>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><solid android:color="@color/sky"/><corners android:radius="32dp"/></shape></item>
+    <item android:drawable="@drawable/parrot"/>
+</layer-list>

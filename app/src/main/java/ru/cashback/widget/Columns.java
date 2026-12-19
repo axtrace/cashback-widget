@@ -173,6 +173,7 @@ final class Columns {
             } else if (section.equals("Партнёр") || arrow) o.kind="Партнёр";
             else if (section.equals("Онлайн и на кассе")) o.condition=section;
             else if (Book.key(title).startsWith("яндекс ")) o.kind="Сервис";
+            if (Book.merchant(o.category)) o.kind="Партнёр";
             if (o.start.isEmpty()) o.start=period.start;
             if (o.end.isEmpty()) o.end=period.end;
             list.add(o);
@@ -195,6 +196,7 @@ final class Columns {
             List<Offer> parsed=Parser.parse(line,java.time.LocalDate.now());
             if (parsed.size()!=1) continue;
             Offer o=parsed.get(0);
+            if (Book.merchant(o.category)) o.kind="Партнёр";
             if (o.start.isEmpty()) o.start=period.start;
             if (o.end.isEmpty()) o.end=period.end;
             list.add(o);

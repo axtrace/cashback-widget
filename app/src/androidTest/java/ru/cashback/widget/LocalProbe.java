@@ -11,8 +11,10 @@ import java.io.InputStream;
 import java.util.*;
 
 public final class LocalProbe extends Instrumentation {
+    private boolean export;
     @Override public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        export=bundle!=null && "true".equals(bundle.getString("previews"));
         start();
     }
     private void verify(Reader reader,String file,String bank,String card,String expected) throws Exception {
@@ -42,7 +44,7 @@ public final class LocalProbe extends Instrumentation {
             AppWidgetProviderInfo info=providers.get(variant.component(c));
             int cols=variant==WidgetVariant.SMALL?2:4;
             int rows=variant==WidgetVariant.STANDARD?3:variant==WidgetVariant.LARGE?4:2;
-            if (info==null || !info.loadLabel(c.getPackageManager()).equals("Кэшбэк "+cols+"×"+rows)
+            if (info==null || !info.loadLabel(c.getPackageManager()).equals("Кеша "+cols+"×"+rows)
                     || info.resizeMode!=AppWidgetProviderInfo.RESIZE_BOTH
                     || !previews.add(info.previewImage) || info.loadPreviewImage(c,0)==null)
                 throw new AssertionError("Название, превью или изменение размера "+variant);
@@ -56,7 +58,32 @@ public final class LocalProbe extends Instrumentation {
             throw new AssertionError("Число вкладок для узких и широких размеров");
     }
 
+    private static void verifyIcons() throws Exception {
+        String row="{\"name\":\"Север\",\"aliases\":[\"Банк Север\"],\"color\":\"#FFFF00\",\"initials\":\"св\"}";
+        String source="["+row+"]";
+        IconPack pack=IconPack.read(new java.io.ByteArrayInputStream(source.getBytes("UTF-8")));
+        IconPack.Badge item=pack.find("север");
+        if(pack.size()!=1 || item==null || item!=pack.find(" БАНК  Север ") || pack.find("Юг")!=null
+                || !item.initials.equals("СВ") || item.color!=0xffffff00 || item.ink!=android.graphics.Color.BLACK
+                || new IconPack().find("Север")!=null) throw new AssertionError("Цвет, инициалы, синонимы или сброс");
+        for (String invalid:new String[]{"[]","{}",source+"x","[null]",source.replace("FFFF00","red"),
+                source.replace("св","1234"),source.replace("св","%%"),source.replace("Банк Север","СЕВЕР"),
+                source.replace("aliases","unknown"),source.replace("Север\",\"aliases","Север\",\"name\":\"Два\",\"aliases"),
+                "["+row+","+row+"]",source.replace("\"св\"","1"),"["+String.join(",",Collections.nCopies(101,row))+"]"}) {
+            try { IconPack.parse(invalid); throw new AssertionError("Неверный формат значков принят"); }
+            catch (IllegalArgumentException | java.io.IOException expected) {}
+        }
+        try {
+            IconPack.read(new java.io.ByteArrayInputStream(new byte[IconPack.LIMIT+1]));
+            throw new AssertionError("Принят слишком большой файл");
+        } catch (IllegalArgumentException expected) {}
+    }
+
     private void verifyFeedback() {
+        Intent group=FeedbackActivity.communityIntent();
+        if (!Intent.ACTION_VIEW.equals(group.getAction()) || group.getExtras()!=null || group.getClipData()!=null
+                || !"https://t.me/keshaback_group".equals(group.getDataString()))
+            throw new AssertionError("В ссылке сообщества недопустимы параметры");
         Intent share=FeedbackActivity.shareIntent("Мой отзыв");
         if (!Intent.ACTION_SEND.equals(share.getAction()) || !"text/plain".equals(share.getType())
                 || share.getData()!=null || share.getClipData()!=null || share.getComponent()!=null
@@ -90,8 +117,11 @@ public final class LocalProbe extends Instrumentation {
             result.putString("result","OCR OK, 9/9");
             verifyWidgets();
             result.putString("widgets","4/4");
+            verifyIcons();
+            result.putString("bankIcons","valid, aliases, reset, invalid, size limit OK");
             verifyFeedback();
-            result.putString("feedback","text/plain, GitHub draft URI, long text fallback OK");
+            if (export) Previews.export(getTargetContext());
+            result.putString("feedback","text/plain, GitHub draft URI, long text fallback, Telegram URI OK");
             finish(-1,result);
         } catch (Exception | AssertionError ex) {
             result.putString("failure",ex.toString());

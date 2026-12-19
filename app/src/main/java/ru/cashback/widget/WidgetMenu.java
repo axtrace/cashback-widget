@@ -16,7 +16,7 @@ public final class WidgetMenu extends Activity {
     private void label(LinearLayout parent,String name) {
         TextView text=new TextView(this);
         text.setText(name);
-        text.setTextColor(0xffc7bfc3);
+        text.setTextColor(0xffabc1dc);
         text.setTextSize(13);
         text.setPadding(dp(6),dp(12),0,dp(4));
         parent.addView(text);
@@ -25,7 +25,7 @@ public final class WidgetMenu extends Activity {
         TextView item=new TextView(this);
         item.setText(name);
         item.setTextSize(16);
-        item.setTextColor(selected?0xffffe271:0xfff8f6f7);
+        item.setTextColor(selected?0xffffd66b:0xfff8f6f7);
         item.setGravity(Gravity.CENTER_VERTICAL);
         item.setPadding(dp(6),0,dp(6),0);
         item.setMinHeight(dp(44));
@@ -56,11 +56,15 @@ public final class WidgetMenu extends Activity {
             choice(l,scales[i],i==prefs.getInt("size"+id,1),
                     ()->prefs.edit().putInt("size"+id,size).apply());
         }
+        label(l,"Сортировка");
+        Book.Order current=Book.Order.read(prefs.getString("order"+id,""));
+        for (Book.Order order:Book.Order.values())
+            choice(l,order.title,order==current,()->prefs.edit().putString("order"+id,order.name()).apply());
         label(l,"Предложения");
         boolean banks=prefs.getBoolean("banks"+id,false);
         choice(l,"По категориям",!banks,()->prefs.edit().putBoolean("banks"+id,false).apply());
         choice(l,"По банкам",banks,()->prefs.edit().putBoolean("banks"+id,true).apply());
-        choice(l,"Открыть Кэшбэк",false,()->startActivity(Intent.makeMainActivity(
+        choice(l,"Открыть «Кешу»",false,()->startActivity(Intent.makeMainActivity(
                 new ComponentName(this,MainActivity.class)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
         // Меню скрыто из «Недавних». Для импорта нужна собственная задача,
         // чтобы можно было вернуться к проверке после сворачивания.

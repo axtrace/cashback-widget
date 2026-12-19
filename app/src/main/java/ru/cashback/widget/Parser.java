@@ -224,6 +224,7 @@ public final class Parser {
             if (!before.isEmpty()) append(draft, after);
             if (!category(label)) continue;
             draft.category = label;
+            if (Book.merchant(label)) draft.kind="Партнёр";
             result.add(draft);
             previous = draft;
         }

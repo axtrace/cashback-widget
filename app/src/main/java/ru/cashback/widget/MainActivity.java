@@ -15,8 +15,8 @@ import java.util.*;
 import static android.view.ViewGroup.LayoutParams.*;
 
 public final class MainActivity extends Activity {
-    private static final int INK=0xff123434, TEAL=0xff006857, LIGHT=0xffd9f4e9, MUTED=0xff506969,
-            WHITE=0xffffffff, WARN=0xff974213, RED=0xffa03227, PICK=54;
+    private static final int INK=0xff142c4b, TEAL=0xff006b57, LIGHT=0xffd9f6eb, MUTED=0xff4a627d,
+            WHITE=0xffffffff, WARN=0xff974213, RED=0xffae2759, PICK=54, PICK_ICONS=55;
     private static final int HOME=0, REVIEW=1, WAIT=2;
     private LinearLayout body, footer;
     private ScrollView scroll;
@@ -134,6 +134,10 @@ public final class MainActivity extends Activity {
     }
 
     private void draw() {
+        // Разрешаем снимок только стартовой страницы без данных.
+        if (state.screen==HOME && state.group==null && state.saved.isEmpty() && state.pages.isEmpty())
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         LinearLayout root = column();
         root.setFitsSystemWindows(true);
         scroll = new ScrollView(this);
@@ -163,32 +167,54 @@ public final class MainActivity extends Activity {
             android.content.res.Configuration config=getResources().getConfiguration();
             boolean stacked=config.screenWidthDp<320*config.fontScale;
             LinearLayout header=stacked?body:row(body);
-            TextView title=text(header,"Кэшбэк",30,INK,true);
+            TextView title=text(header,"Кеша",29,INK,true);
+            android.graphics.drawable.Drawable icon=getDrawable(R.drawable.icon);
+            icon.setBounds(0,0,dp(43),dp(43));
+            title.setCompoundDrawables(icon,null,null,null);
+            title.setCompoundDrawablePadding(dp(9));
+            title.setGravity(Gravity.CENTER_VERTICAL);
             if (!stacked) stretch(title);
             button(header,getString(R.string.feedback),false,
                     ()->startActivity(new Intent(this,FeedbackActivity.class)));
             LinearLayout tabs = row(body);
             button(tabs,"Категории",!state.banks,()->{state.banks=false;draw();});
             button(tabs,"Банки",state.banks,()->{state.banks=true;draw();});
+            LinearLayout settings=row(body);
+            Button order=button(settings,"↕  "+order().title,false,this::chooseOrder);
+            order.setContentDescription("Сортировка · "+order().title);
+            order.setTextSize(14);
+            order.setBackground(shape(0xffe6eefb,13));
+            order.setTextColor(INK);
+            Button icons=button(settings,"Значки банков",false,this::iconOptions);
+            icons.setTextSize(14);
+            icons.setTextColor(0xff99315e);
+            icons.setBackground(shape(0xfffce6f0,13));
         }
         LocalDate today = LocalDate.now();
-        List<Book.Group> groups = Book.groups(state.saved,state.banks,today);
+        List<Book.Group> groups = Book.groups(state.saved,state.banks,today,order());
         int count=0;
         for (Book.Group g : groups) {
             if (state.group!=null && !Book.key(state.group).equals(Book.key(g.name))) continue;
             count++;
             LinearLayout panel = card(body);
-            if (state.group==null) text(panel,g.name,19,INK,true);
+            if (state.group==null) {
+                TextView heading=text(panel,g.name,19,INK,true);
+                if (state.banks) badge(heading,g.name);
+            }
             for (Offer o : g.offers) {
                 LinearLayout item = column();
                 panel.addView(item,new LinearLayout.LayoutParams(MATCH_PARENT,WRAP_CONTENT));
                 item.setPadding(0,dp(4),0,dp(5));
                 LinearLayout line = row(item);
-                stretch(text(line,state.banks?Book.name(o):Book.account(o),16,INK,false));
+                TextView label=text(line,state.banks?Book.name(o):
+                        o.bank+(Book.visible(o.card).isEmpty()?"":" · "+Book.visible(o.card)),16,INK,false);
+                if (!state.banks) badge(label,o.bank);
+                stretch(label);
                 text(line,Book.percent(o),22,TEAL,true);
-                if (state.banks) text(item,o.card.isEmpty()?"Карта не указана":o.card,14,MUTED,false);
-                if (!o.condition.isEmpty()) text(item,"Условие · "+o.condition,14,WARN,true);
-                text(item,Book.period(o),13,o.end.isEmpty()?WARN:MUTED,false);
+                if (state.banks && !Book.visible(o.card).isEmpty()) text(item,Book.visible(o.card),14,MUTED,false);
+                if (!Book.visible(o.condition).isEmpty()) text(item,Book.visible(o.condition),14,WARN,true);
+                String period=Book.compactPeriod(o,today);
+                if (!period.isEmpty()) text(item,period,13,MUTED,false);
                 item.setOnClickListener(v -> actions(o));
             }
         }
@@ -196,6 +222,22 @@ public final class MainActivity extends Activity {
             LinearLayout panel = card(body);
             text(panel,state.saved.isEmpty()?"Какой картой платить?":"Сейчас нет активных предложений",20,INK,true);
             text(panel,"Выберите один или несколько скриншотов из банка. Проверьте проценты и сроки перед сохранением.",16,MUTED,false);
+            if (state.saved.isEmpty() && state.group==null) {
+                LinearLayout demo=card(body);
+                demo.setBackground(shape(0xff172841,18));
+                text(demo,"Пример виджета",13,0xffffd66b,true);
+                String[][] sample={{"Все покупки","1%","Т-Банк"},{"Супермаркеты","10%","Яндекс Пэй"},{"Аптеки","7,5%","Сбер"}};
+                for (String[] row:sample) {
+                    LinearLayout line=row(demo);
+                    stretch(text(line,row[0],16,WHITE,false));
+                    TextView rate=text(line,row[1],16,WHITE,true);
+                    android.graphics.drawable.Drawable bank=new android.graphics.drawable.BitmapDrawable(getResources(),BankIcon.of(this,row[2]));
+                    bank.setBounds(0,0,dp(22),dp(22));
+                    rate.setCompoundDrawables(null,null,bank,null);
+                    rate.setCompoundDrawablePadding(dp(9));
+                    rate.setGravity(Gravity.CENTER_VERTICAL);
+                }
+            }
         } else text(body,"Нажмите на предложение, чтобы изменить или удалить его.",14,MUTED,false);
         if (state.group==null) {
             LinearLayout inactive = null;
@@ -210,7 +252,7 @@ public final class MainActivity extends Activity {
             }
             LinearLayout widget=card(body);
             text(widget,"На главном экране",18,INK,true);
-            text(widget,"В меню виджетов выберите «Кэшбэк» и размер. Масштаб текста меняется в меню ⋯ самого виджета. В категориях первым показан лучший процент. Сверяйте условия оплаты.",15,MUTED,false);
+            text(widget,"В списке виджетов выберите «Кеша» и размер. В меню ⋯ можно изменить масштаб, порядок категорий и банк для каждого виджета.",15,MUTED,false);
             AppWidgetManager mgr=AppWidgetManager.getInstance(this);
             if (mgr.isRequestPinAppWidgetSupported())
                 button(widget,"Добавить виджет",false,()->chooseWidget(mgr));
@@ -227,6 +269,67 @@ public final class MainActivity extends Activity {
             state.screen=REVIEW;
             draw();
         }));
+    }
+
+    private void badge(TextView label,String bank) {
+        android.graphics.drawable.Drawable image=new android.graphics.drawable.BitmapDrawable(getResources(),BankIcon.of(this,bank));
+        image.setBounds(0,0,dp(24),dp(24));
+        label.setCompoundDrawables(image,null,null,null);
+        label.setCompoundDrawablePadding(dp(7));
+        label.setGravity(Gravity.CENTER_VERTICAL);
+    }
+
+    private Book.Order order() {
+        return Book.Order.read(Store.prefs(this).getString("appOrder",""));
+    }
+    private void chooseOrder() {
+        Book.Order[] values=Book.Order.values();
+        String[] labels=new String[values.length];
+        for (int i=0;i<values.length;i++) labels[i]=values[i].title;
+        new AlertDialog.Builder(this).setTitle("Сортировка").setSingleChoiceItems(labels,order().ordinal(),(d,i)->{
+            Store.prefs(this).edit().putString("appOrder",values[i].name()).apply();
+            d.dismiss();
+            draw();
+        }).setNegativeButton("Отмена",null).show();
+    }
+
+    private void iconOptions() {
+        int count=IconPack.current(this).size();
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Значки банков")
+                .setMessage((count==0?"Используются встроенные значки.":"Банков из файла: "+count+".")
+                        +"\n\nВыберите локальный JSON до 32 КБ. Новый набор заменит предыдущий. Изменятся только цвета и инициалы. Карты и предложения останутся прежними.")
+                .setPositiveButton("Выбрать JSON",(d,w)->{
+                    Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                            .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_LOCAL_ONLY,true);
+                    try { startActivityForResult(picker,PICK_ICONS); }
+                    catch (ActivityNotFoundException e) { toast("Нет приложения для выбора файлов"); }
+                }).setNegativeButton("Отмена",null);
+        if (count>0) dialog.setNeutralButton("Вернуть встроенные",(d,w)->applyIcons(new IconPack()));
+        dialog.show();
+    }
+
+    private void importIcons(Uri uri) {
+        if (uri==null || !"content".equals(uri.getScheme())) { toast("Выберите локальный файл"); return; }
+        State s=state;
+        Context c=getApplicationContext();
+        Handler main=new Handler(Looper.getMainLooper());
+        new Thread(()->{
+            try (java.io.InputStream stream=c.getContentResolver().openInputStream(uri)) {
+                IconPack pack=IconPack.read(stream);
+                main.post(()->{ if (!s.cancelled && s.owner!=null) s.owner.applyIcons(pack); });
+            } catch (java.io.IOException | RuntimeException e) {
+                String error=e instanceof IllegalArgumentException && e.getMessage()!=null && e.getMessage().startsWith("Файл больше")
+                    ? "Файл больше 32 КБ" : "Проверьте формат JSON, цвета, инициалы и повторы названий";
+                main.post(()->{ if (!s.cancelled && s.owner!=null) s.owner.toast(error+". Значки не изменены"); });
+            }
+        },"BankIcons").start();
+    }
+
+    private void applyIcons(IconPack pack) {
+        if (!IconPack.set(this,pack)) { toast("Не удалось сохранить значки"); return; }
+        CashWidget.refresh(this);
+        draw();
+        toast(pack.size()==0?"Встроенные значки восстановлены":"Обновлены значки банков: "+pack.size());
     }
 
     private void chooseWidget(AppWidgetManager manager) {
@@ -275,6 +378,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if (request==PICK_ICONS) {
+            if (result==RESULT_OK && data!=null) importIcons(data.getData());
+            return;
+        }
         if (request!=PICK || result!=RESULT_OK || data==null) return;
         Set<Uri> uris = new LinkedHashSet<>();
         if (data.getClipData()!=null) for (int i=0;i<data.getClipData().getItemCount();i++)
@@ -346,6 +453,7 @@ public final class MainActivity extends Activity {
         }
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Снимки одного банка").setView(s)
                 .setPositiveButton("Далее",null).setNegativeButton("Отмена",null).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             List<Reader.Page> picked=new ArrayList<>();
@@ -376,6 +484,7 @@ public final class MainActivity extends Activity {
         TextView error=text(l,"",15,RED,true);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Общие данные").setView(s)
                 .setPositiveButton("Применить",null).setNegativeButton("Назад",(d,w)->choosePages()).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             try {
@@ -487,6 +596,7 @@ public final class MainActivity extends Activity {
         TextView error=text(l,"",15,RED,true);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Предложение").setView(s)
                 .setPositiveButton("Готово",null).setNegativeButton("Отмена",null).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             Offer o=new Offer();

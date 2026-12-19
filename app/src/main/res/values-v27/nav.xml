@@ -1,0 +1,6 @@
+<resources>
+    <style name="KeshaTheme" parent="AppTheme">
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:navigationBarColor">#F2F6FB</item>
+    </style>
+</resources>
