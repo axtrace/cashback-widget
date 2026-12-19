@@ -1,0 +1,32 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fitsSystemWindows="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="20dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/update_title" android:textColor="#142C4B" android:textSize="28sp"
+            android:textStyle="bold"/>
+        <TextView android:id="@+id/update_current" style="@style/UpdateNote"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="18dp" android:background="@drawable/feedback_field"
+            android:padding="15dp" android:orientation="vertical">
+            <TextView android:id="@+id/update_status" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:textColor="#142C4B"
+                android:textSize="18sp" android:textStyle="bold" android:accessibilityLiveRegion="polite"/>
+            <TextView android:id="@+id/update_time" style="@style/UpdateNote"/>
+            <Button android:id="@+id/update_action" style="@style/FeedbackButton"
+                android:backgroundTint="#006B57" android:textColor="#FFFFFF"/>
+            <Button android:id="@+id/update_check" style="@style/FeedbackButton"
+                android:text="@string/update_check"/>
+        </LinearLayout>
+        <Switch android:id="@+id/update_auto" style="@style/UpdateChoice"
+            android:layout_marginTop="18dp" android:text="@string/update_auto"/>
+        <Switch android:id="@+id/update_wifi" style="@style/UpdateChoice"
+            android:text="@string/update_wifi"/>
+        <TextView style="@style/UpdateNote" android:text="@string/update_schedule"/>
+        <TextView style="@style/UpdateNote" android:layout_marginTop="16dp"
+            android:text="@string/update_privacy"/>
+        <Button android:id="@+id/update_back" style="@style/FeedbackButton"
+            android:text="@string/feedback_back" android:background="?android:attr/selectableItemBackground"/>
+    </LinearLayout>
+</ScrollView>

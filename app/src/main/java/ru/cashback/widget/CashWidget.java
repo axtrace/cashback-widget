@@ -111,7 +111,8 @@ public class CashWidget extends AppWidgetProvider {
                 AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0);
         if (width<=0) width=WidgetVariant.defaultWidth(c,m,id);
         boolean narrow=width<210;
-        int capacity=capacity(width);
+        boolean quickPick=width>=210;
+        int capacity=capacity(width)-(quickPick?1:0);
         if (names.indexOf(filter)>=capacity) {
             names.remove(filter);
             names.add(0,filter);
@@ -131,8 +132,13 @@ public class CashWidget extends AppWidgetProvider {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.menu,PendingIntent.getActivity(c,id,settings,
                 PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
-        v.setOnClickPendingIntent(R.id.empty,PendingIntent.getActivity(c,id,
-                new Intent(c,MainActivity.class).setAction("OPEN"),PendingIntent.FLAG_IMMUTABLE));
+        PendingIntent choose=PendingIntent.getActivity(c,id,
+                new Intent(c,MainActivity.class).setAction("PICK_CASHBACK")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
+                PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        v.setViewVisibility(R.id.choose,quickPick?View.VISIBLE:View.GONE);
+        v.setOnClickPendingIntent(R.id.choose,choose);
+        v.setOnClickPendingIntent(R.id.empty,choose);
         String order=p.getString("order"+id,Book.Order.GENERAL.name());
         Intent data=new Intent(c,OfferService.class).putExtra("banks",banks).putExtra("filter",filter)
                 .putExtra("order",order).putExtra("size",size).putExtra("narrow",narrow)

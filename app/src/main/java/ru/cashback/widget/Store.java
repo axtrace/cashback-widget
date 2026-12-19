@@ -53,6 +53,8 @@ final class Store {
                         .put("start",o.start).put("end",o.end));
             }
         } catch (JSONException ex) { return false; }
-        return prefs(c).edit().putString("offers",array.toString()).putBoolean("periodsV2",true).commit();
+        if (!prefs(c).edit().putString("offers",array.toString()).putBoolean("periodsV2",true).commit()) return false;
+        BankNames.remember(c,items);
+        return true;
     }
 }

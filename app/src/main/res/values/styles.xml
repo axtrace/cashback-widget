@@ -20,7 +20,9 @@
     <string name="all">Все</string>
     <string name="settings">Настройки виджета, фильтры и импорт</string>
     <string name="more">⋯</string>
-    <string name="empty">Добавить предложения</string>
+    <string name="empty">Выбрать скриншоты</string>
+    <string name="plus">+</string>
+    <string name="pick_images">Выбрать скриншоты</string>
     <style name="WidgetDialog" parent="android:style/Theme.Material.Dialog.NoActionBar">
         <item name="android:windowBackground">@drawable/panel</item>
         <item name="android:colorAccent">#FFE374</item>

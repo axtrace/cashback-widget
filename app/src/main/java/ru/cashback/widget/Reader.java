@@ -28,11 +28,17 @@ final class Reader implements AutoCloseable {
     static final class Page {
         boolean imported=true;
         final String text;
+        final String error;
         final List<Offer> drafts;
         Page(String text) {
+            this(text,"");
+        }
+        private Page(String text,String error) {
             this.text = text==null?"":text;
+            this.error = error;
             drafts = Parser.parse(text,LocalDate.now());
         }
+        static Page failed(String error) { return new Page("",error); }
     }
 
     Reader(Context c) throws IOException {
@@ -81,6 +87,7 @@ final class Reader implements AutoCloseable {
     }
 
     Page read(Context c, Uri uri) throws IOException {
+        if (!ScreenshotPicker.canRead(c,uri)) throw new IOException();
         return scan(decode(c,uri));
     }
 

@@ -11,10 +11,14 @@ import java.io.InputStream;
 import java.util.*;
 
 public final class LocalProbe extends Instrumentation {
-    private boolean export;
+    private boolean logos, export, updates, online, status;
     @Override public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        logos=bundle!=null && "logos".equals(bundle.getString("mode"));
         export=bundle!=null && "true".equals(bundle.getString("previews"));
+        online=bundle!=null && "online".equals(bundle.getString("mode"));
+        status=bundle!=null && "status".equals(bundle.getString("mode"));
+        updates=bundle!=null && "updates".equals(bundle.getString("mode"));
         start();
     }
     private void verify(Reader reader,String file,String bank,String card,String expected) throws Exception {
@@ -58,27 +62,6 @@ public final class LocalProbe extends Instrumentation {
             throw new AssertionError("Число вкладок для узких и широких размеров");
     }
 
-    private static void verifyIcons() throws Exception {
-        String row="{\"name\":\"Север\",\"aliases\":[\"Банк Север\"],\"color\":\"#FFFF00\",\"initials\":\"св\"}";
-        String source="["+row+"]";
-        IconPack pack=IconPack.read(new java.io.ByteArrayInputStream(source.getBytes("UTF-8")));
-        IconPack.Badge item=pack.find("север");
-        if(pack.size()!=1 || item==null || item!=pack.find(" БАНК  Север ") || pack.find("Юг")!=null
-                || !item.initials.equals("СВ") || item.color!=0xffffff00 || item.ink!=android.graphics.Color.BLACK
-                || new IconPack().find("Север")!=null) throw new AssertionError("Цвет, инициалы, синонимы или сброс");
-        for (String invalid:new String[]{"[]","{}",source+"x","[null]",source.replace("FFFF00","red"),
-                source.replace("св","1234"),source.replace("св","%%"),source.replace("Банк Север","СЕВЕР"),
-                source.replace("aliases","unknown"),source.replace("Север\",\"aliases","Север\",\"name\":\"Два\",\"aliases"),
-                "["+row+","+row+"]",source.replace("\"св\"","1"),"["+String.join(",",Collections.nCopies(101,row))+"]"}) {
-            try { IconPack.parse(invalid); throw new AssertionError("Неверный формат значков принят"); }
-            catch (IllegalArgumentException | java.io.IOException expected) {}
-        }
-        try {
-            IconPack.read(new java.io.ByteArrayInputStream(new byte[IconPack.LIMIT+1]));
-            throw new AssertionError("Принят слишком большой файл");
-        } catch (IllegalArgumentException expected) {}
-    }
-
     private void verifyFeedback() {
         Intent group=FeedbackActivity.communityIntent();
         if (!Intent.ACTION_VIEW.equals(group.getAction()) || group.getExtras()!=null || group.getClipData()!=null
@@ -105,20 +88,88 @@ public final class LocalProbe extends Instrumentation {
                 || blank.getExtras()!=null || blank.getClipData()!=null)
             throw new AssertionError("Длинный отзыв должен открывать пустую форму без передачи текста");
         if (getTargetContext().checkSelfPermission(android.Manifest.permission.INTERNET)
-                !=PackageManager.PERMISSION_DENIED) throw new AssertionError("Запрошен доступ в интернет");
+                !=PackageManager.PERMISSION_GRANTED) throw new AssertionError("Нет доступа к обновлениям");
+        for (String p : new String[]{"android.permission.READ_MEDIA_IMAGES","android.permission.READ_EXTERNAL_STORAGE",
+                "android.permission.MANAGE_EXTERNAL_STORAGE","android.permission.WRITE_EXTERNAL_STORAGE"})
+            if (getTargetContext().checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED)
+                throw new AssertionError("Приложение запросило общий доступ к файлам");
+    }
+
+    // Образец для документации. Только заранее перечисленные названия.
+    private void exportLogos() {
+        String[] names={"ОТП Банк","МКБ","Т-Банк","ВТБ","Уралсиб","Совкомбанк","МТС Деньги",
+                "Газпромбанк","ПСБ","Альфа-Банк","Рокетбанк","Ozon Банк","Сбербанк","Яндекс Пэй",
+                "МТС Банк","Север"};
+        android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(1024,728,
+                android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c=new android.graphics.Canvas(image);
+        c.drawColor(0xff142039);
+        android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0xfffafaff);
+        p.setTextAlign(android.graphics.Paint.Align.CENTER);
+        p.setTextSize(29);
+        for (int i=0;i<names.length;i++) {
+            int x=128+256*(i%4), y=29+176*(i/4);
+            c.drawBitmap(BankIcon.of(getTargetContext(),names[i]),x-48,y,null);
+            c.drawText(names[i],x,y+129,p);
+        }
+        java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+        image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,bytes);
+        String data=android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP);
+        for(int i=0;i<data.length();i+=3000) {
+            Bundle part=new Bundle();
+            part.putString("png",data.substring(i,Math.min(i+3000,data.length())));
+            sendStatus(1,part);
+        }
     }
 
     @Override public void onStart() {
         Bundle result=new Bundle();
         try (Reader reader=new Reader(getTargetContext())) {
+            if (logos) {
+                exportLogos();
+                finish(-1,result);
+                return;
+            }
+            if (online) {
+                String current=UpdateStore.installed(getTargetContext());
+                UpdateSource source=new UpdateSource(java.net.URL::openConnection);
+                UpdateSource.Release latest=source.latest("1.2");
+                if (latest==null) throw new AssertionError("Нет ожидаемого выпуска");
+                java.io.File file=java.io.File.createTempFile("update-probe-", ".apk",getTargetContext().getCacheDir());
+                try {
+                    try (java.io.FileOutputStream out=new java.io.FileOutputStream(file)) { source.download(latest,out); }
+                    if (!latest.hash.equals(UpdateStore.sha256(file))) throw new AssertionError("Хеш загруженного APK");
+                } finally { file.delete(); }
+                result.putString("stable",latest.version+" "+latest.size+" "+latest.hash);
+                if (source.latest(latest.version)!=null) throw new AssertionError("Повтор версии");
+                result.putString("installed",current+" "+(source.latest(current)==null?"current":"newer available"));
+                finish(-1,result);
+                return;
+            }
+            if (status) {
+                Context c=getTargetContext();
+                java.io.File prefs=new java.io.File(c.getApplicationInfo().dataDir,"shared_prefs/cashback.xml");
+                if (prefs.exists()) result.putString("prefs",UpdateStore.sha256(prefs));
+                result.putString("state","offers="+Store.load(c).size()+" widgetIds="+CashWidget.ids(c));
+                finish(-1,result);
+                return;
+            }
+            if (updates) {
+                result.putString("updates",UpdateProbe.run(getContext(),getTargetContext()));
+                finish(-1,result);
+                return;
+            }
+            PickerProbe.verify(getTargetContext());
+            result.putString("picker","system picker, SAF, single/multi, limits, URI grants OK");
+            result.putString("names",BankNamesProbe.verify(getTargetContext()));
+            result.putString("brands",BrandProbe.verify(getTargetContext()));
             verify(reader,"A","Север","Мир 1234","Супермаркеты 5|Аптеки 7.5|Такси 3");
             verify(reader,"B","Восток","Мир 4567","Супермаркеты 10|Кино 4|АЗС 6 только онлайн");
             verify(reader,"C","Север","Мир 1234","Супермаркеты 5|Аптеки 9|Кафе 2");
             result.putString("result","OCR OK, 9/9");
             verifyWidgets();
             result.putString("widgets","4/4");
-            verifyIcons();
-            result.putString("bankIcons","valid, aliases, reset, invalid, size limit OK");
             verifyFeedback();
             if (export) Previews.export(getTargetContext());
             result.putString("feedback","text/plain, GitHub draft URI, long text fallback, Telegram URI OK");

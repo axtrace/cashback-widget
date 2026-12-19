@@ -16,7 +16,7 @@ import static android.view.ViewGroup.LayoutParams.*;
 
 public final class MainActivity extends Activity {
     private static final int INK=0xff142c4b, TEAL=0xff006b57, LIGHT=0xffd9f6eb, MUTED=0xff4a627d,
-            WHITE=0xffffffff, WARN=0xff974213, RED=0xffae2759, PICK=54, PICK_ICONS=55;
+            WHITE=0xffffffff, WARN=0xff974213, RED=0xffae2759, PICK=54;
     private static final int HOME=0, REVIEW=1, WAIT=2;
     private LinearLayout body, footer;
     private ScrollView scroll;
@@ -51,8 +51,10 @@ public final class MainActivity extends Activity {
         state = (State)getLastNonConfigurationInstance();
         if (state == null) {
             state = new State();
-            state.banks = getIntent().getBooleanExtra("banks",false);
-            state.group = getIntent().getStringExtra("group");
+            if ("DETAIL".equals(getIntent().getAction())) {
+                state.banks = getIntent().getBooleanExtra("banks",false);
+                state.group = getIntent().getStringExtra("group");
+            }
         }
         state.owner = this;
         try { if (state.saved == null) state.saved = Store.load(this); }
@@ -62,12 +64,26 @@ public final class MainActivity extends Activity {
             return;
         }
         draw();
-        if (bundle==null && "PICK_CASHBACK".equals(getIntent().getAction())) pick();
+        if (bundle==null) {
+            Intent launch=getIntent();
+            if (ScreenshotPicker.isShare(launch)) {
+                setIntent(new Intent(this,MainActivity.class));
+                startImport(launch,true);
+            } else if ("PICK_CASHBACK".equals(launch.getAction())) pick();
+        }
         if (state.y > 0) scroll.post(()->scroll.scrollTo(0,state.y));
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (state.saved==null || isFinishing()) return;
+        if (ScreenshotPicker.isShare(intent)) startImport(intent,true);
+        else if ("PICK_CASHBACK".equals(intent.getAction())) pick();
     }
 
     @Override protected void onResume() {
         super.onResume();
+        UpdateJob.ensure(this);
         if (state.screen == HOME && state.saved != null) {
             try { int y=scroll==null ? 0 : scroll.getScrollY(); state.saved = Store.load(this); draw(); scroll.post(()->scroll.scrollTo(0,y)); }
             catch (IllegalStateException ex) { toast(ex.getMessage()); finish(); }
@@ -185,10 +201,11 @@ public final class MainActivity extends Activity {
             order.setTextSize(14);
             order.setBackground(shape(0xffe6eefb,13));
             order.setTextColor(INK);
-            Button icons=button(settings,"Значки банков",false,this::iconOptions);
-            icons.setTextSize(14);
-            icons.setTextColor(0xff99315e);
-            icons.setBackground(shape(0xfffce6f0,13));
+            Button updates=button(settings,UpdateActivity.label(this),false,
+                    ()->startActivity(new Intent(this,UpdateActivity.class)));
+            updates.setTextSize(14);
+            updates.setTextColor(0xff99315e);
+            updates.setBackground(shape(0xfffce6f0,13));
         }
         LocalDate today = LocalDate.now();
         List<Book.Group> groups = Book.groups(state.saved,state.banks,today,order());
@@ -221,7 +238,7 @@ public final class MainActivity extends Activity {
         if (count==0) {
             LinearLayout panel = card(body);
             text(panel,state.saved.isEmpty()?"Какой картой платить?":"Сейчас нет активных предложений",20,INK,true);
-            text(panel,"Выберите один или несколько скриншотов из банка. Проверьте проценты и сроки перед сохранением.",16,MUTED,false);
+            text(panel,"Выберите снимки здесь или в галерее нажмите «Поделиться» → «Кеша». Проверьте предложения перед сохранением.",16,MUTED,false);
             if (state.saved.isEmpty() && state.group==null) {
                 LinearLayout demo=card(body);
                 demo.setBackground(shape(0xff172841,18));
@@ -257,8 +274,10 @@ public final class MainActivity extends Activity {
             if (mgr.isRequestPinAppWidgetSupported())
                 button(widget,"Добавить виджет",false,()->chooseWidget(mgr));
         }
-        text(body,"Распознавание на устройстве. Копии изображений не сохраняются.",13,MUTED,false);
-        button(footer,"Выбрать скриншоты",true,this::pick);
+        text(body,"Снимки распознаются на телефоне. Снимки, текст и сведения о банках и картах остаются на устройстве. Интернет используется только для проверки и загрузки обновлений.",13,MUTED,false);
+        Button choose=button(footer,"Выбрать скриншоты",true,this::pick);
+        choose.setTooltipText("Удерживайте, чтобы выбрать через «Файлы»");
+        choose.setOnLongClickListener(v->{ pickFiles(); return true; });
         button(footer,"Добавить вручную",false,()->edit(new Offer(),o->{
             state.editing=null;
             state.pages.clear();
@@ -291,45 +310,6 @@ public final class MainActivity extends Activity {
             d.dismiss();
             draw();
         }).setNegativeButton("Отмена",null).show();
-    }
-
-    private void iconOptions() {
-        int count=IconPack.current(this).size();
-        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Значки банков")
-                .setMessage((count==0?"Используются встроенные значки.":"Банков из файла: "+count+".")
-                        +"\n\nВыберите локальный JSON до 32 КБ. Новый набор заменит предыдущий. Изменятся только цвета и инициалы. Карты и предложения останутся прежними.")
-                .setPositiveButton("Выбрать JSON",(d,w)->{
-                    Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
-                            .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_LOCAL_ONLY,true);
-                    try { startActivityForResult(picker,PICK_ICONS); }
-                    catch (ActivityNotFoundException e) { toast("Нет приложения для выбора файлов"); }
-                }).setNegativeButton("Отмена",null);
-        if (count>0) dialog.setNeutralButton("Вернуть встроенные",(d,w)->applyIcons(new IconPack()));
-        dialog.show();
-    }
-
-    private void importIcons(Uri uri) {
-        if (uri==null || !"content".equals(uri.getScheme())) { toast("Выберите локальный файл"); return; }
-        State s=state;
-        Context c=getApplicationContext();
-        Handler main=new Handler(Looper.getMainLooper());
-        new Thread(()->{
-            try (java.io.InputStream stream=c.getContentResolver().openInputStream(uri)) {
-                IconPack pack=IconPack.read(stream);
-                main.post(()->{ if (!s.cancelled && s.owner!=null) s.owner.applyIcons(pack); });
-            } catch (java.io.IOException | RuntimeException e) {
-                String error=e instanceof IllegalArgumentException && e.getMessage()!=null && e.getMessage().startsWith("Файл больше")
-                    ? "Файл больше 32 КБ" : "Проверьте формат JSON, цвета, инициалы и повторы названий";
-                main.post(()->{ if (!s.cancelled && s.owner!=null) s.owner.toast(error+". Значки не изменены"); });
-            }
-        },"BankIcons").start();
-    }
-
-    private void applyIcons(IconPack pack) {
-        if (!IconPack.set(this,pack)) { toast("Не удалось сохранить значки"); return; }
-        CashWidget.refresh(this);
-        draw();
-        toast(pack.size()==0?"Встроенные значки восстановлены":"Обновлены значки банков: "+pack.size());
     }
 
     private void chooseWidget(AppWidgetManager manager) {
@@ -369,25 +349,35 @@ public final class MainActivity extends Activity {
     }
 
     private void pick() {
-        Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
-                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)
-                .putExtra(Intent.EXTRA_LOCAL_ONLY,true);
-        try { startActivityForResult(i,PICK); }
-        catch (ActivityNotFoundException ex) { toast("Нет приложения для выбора изображений"); }
+        if (state.screen!=HOME) { finishReviewFirst(); return; }
+        if (!openPicker(ScreenshotPicker.photoPicker())) pickFiles();
+    }
+
+    private void pickFiles() {
+        if (openPicker(ScreenshotPicker.localPicker(Intent.ACTION_OPEN_DOCUMENT))
+                || openPicker(ScreenshotPicker.localPicker(Intent.ACTION_GET_CONTENT))) return;
+        toast("Нет приложения для выбора изображений");
+    }
+
+    private boolean openPicker(Intent intent) {
+        if (intent==null) return false;
+        try { startActivityForResult(intent,PICK); return true; }
+        catch (ActivityNotFoundException | SecurityException ex) { return false; }
+    }
+
+    private void finishReviewFirst() {
+        toast("Завершите или отмените текущее добавление снимков, затем повторите выбор");
     }
 
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
-        if (request==PICK_ICONS) {
-            if (result==RESULT_OK && data!=null) importIcons(data.getData());
-            return;
-        }
-        if (request!=PICK || result!=RESULT_OK || data==null) return;
-        Set<Uri> uris = new LinkedHashSet<>();
-        if (data.getClipData()!=null) for (int i=0;i<data.getClipData().getItemCount();i++)
-            uris.add(data.getClipData().getItemAt(i).getUri());
-        if (data.getData()!=null) uris.add(data.getData());
-        uris.removeIf(uri -> uri==null || !"content".equals(uri.getScheme()));
+        if (request==PICK && result==RESULT_OK && state.saved!=null) startImport(data,false);
+    }
+
+    private void startImport(Intent data,boolean shared) {
+        if (state.screen!=HOME) { finishReviewFirst(); return; }
+        ScreenshotPicker.Selection selection=ScreenshotPicker.selection(data,shared);
+        List<Uri> uris=selection.images();
         if (uris.isEmpty()) { toast("Не удалось открыть выбранные файлы"); return; }
         state.pages.clear();
         state.editing=null;
@@ -395,10 +385,12 @@ public final class MainActivity extends Activity {
         state.done=0;
         state.screen=WAIT;
         draw();
+        if (selection.tooMany) toast("Обработаю первые "+ScreenshotPicker.LIMIT+" снимка. Остальные можно добавить позже.");
+        else if (selection.invalid) toast("Некоторые файлы не удалось открыть. Остальные снимки обработаю.");
         process(getApplicationContext(),state,uris);
     }
 
-    private static void process(Context c,State s,Set<Uri> uris) {
+    private static void process(Context c,State s,List<Uri> uris) {
         Handler main=new Handler(Looper.getMainLooper());
         new Thread(()->{
             try (Reader reader=new Reader(c)) {
@@ -406,12 +398,12 @@ public final class MainActivity extends Activity {
                     if (s.cancelled) break;
                     Reader.Page page;
                     try { page=reader.read(c,uri); }
-                    catch (Exception | OutOfMemoryError ex) { page=new Reader.Page("Не удалось прочитать изображение"); }
+                    catch (Exception | OutOfMemoryError ex) { page=Reader.Page.failed("Не удалось прочитать изображение"); }
                     Reader.Page ready=page;
                     main.post(()->{ if (!s.cancelled) { s.pages.add(ready); s.done++; s.render(); } });
                 }
             } catch (Exception | LinkageError | OutOfMemoryError ex) {
-                main.post(()->{ if (!s.cancelled) s.pages.add(new Reader.Page("Не удалось запустить распознавание")); });
+                main.post(()->{ if (!s.cancelled) s.pages.add(Reader.Page.failed("Не удалось запустить распознавание")); });
             }
             main.post(()->{ if (!s.cancelled) { s.screen=REVIEW; s.render(); } });
         },"LocalOCR").start();
@@ -473,7 +465,7 @@ public final class MainActivity extends Activity {
         s.addView(l);
         text(l,"Снимков "+pages.size()+" · предложений "+entries.size(),16,TEAL,true);
         text(l,"Проверьте общую карту. Заполнятся только пустые поля карты и дат.",14,MUTED,false);
-        EditText bank=field(l,"Банк",Batch.common(entries,false),"Название банка");
+        EditText bank=bankField(l,Batch.common(entries,false));
         EditText card=field(l,"Карта",Batch.common(entries,true),"Можно оставить пустым");
         EditText from=field(l,"С какого дня","","ДД.ММ или ДД.ММ.ГГГГ");
         EditText to=field(l,"По какой день включительно","","ДД.ММ или ДД.ММ.ГГГГ");
@@ -485,6 +477,7 @@ public final class MainActivity extends Activity {
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Общие данные").setView(s)
                 .setPositiveButton("Применить",null).setNegativeButton("Назад",(d,w)->choosePages()).create();
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             try {
@@ -505,7 +498,7 @@ public final class MainActivity extends Activity {
     private void review() {
         text(body,"Проверка",28,INK,true);
         text(body,"Сверьте банк, карту, ставки и ограничения. Если конец срока неизвестен, предложение останется в виджете до ручного изменения.",15,MUTED,false);
-        if (state.editing==null && state.pages.stream().anyMatch(page->page.imported))
+        if (state.editing==null && state.pages.stream().anyMatch(page->page.imported && !page.drafts.isEmpty()))
             button(footer,"Банк и карта для группы снимков",false,this::choosePages);
         int n=0, index=0;
         for (Reader.Page p:state.pages) {
@@ -518,7 +511,8 @@ public final class MainActivity extends Activity {
                     source.setLayoutParams(new LinearLayout.LayoutParams(dp(96),WRAP_CONTENT));
                 }
             }
-            if (p.drafts.isEmpty()) text(body,"Нет распознанных предложений. Добавьте вручную или пропустите снимок.",15,WARN,false);
+            if (!p.error.isEmpty()) text(body,p.error,15,WARN,false);
+            else if (p.drafts.isEmpty()) text(body,"Нет распознанных предложений. Добавьте вручную или пропустите снимок.",15,WARN,false);
             for (Offer o:p.drafts) {
                 n++;
                 LinearLayout l=card(body);
@@ -561,8 +555,30 @@ public final class MainActivity extends Activity {
     }
 
     private EditText field(LinearLayout l,String label,String value,String hint) {
+        return field(l,new EditText(this),label,value,hint);
+    }
+
+    private EditText bankField(LinearLayout l,String value) {
+        AutoCompleteTextView bank=new AutoCompleteTextView(this) {
+            @Override public boolean enoughToFilter() { return true; }
+        };
+        field(l,bank,"Банк",value,"Выберите или введите название");
+        bank.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        ArrayAdapter<String> adapter=BankNames.adapter(this,state.saved);
+        bank.setAdapter(adapter);
+        bank.setOnClickListener(v->{
+            if (bank.isPopupShowing()) return;
+            String query=bank.getText().toString();
+            adapter.getFilter().filter(query,count->{
+                if (count>0 && bank.hasFocus() && bank.hasWindowFocus()
+                        && query.contentEquals(bank.getText())) bank.showDropDown();
+            });
+        });
+        return bank;
+    }
+
+    private EditText field(LinearLayout l,EditText e,String label,String value,String hint) {
         text(l,label,13,TEAL,true);
-        EditText e=new EditText(this);
         e.setSingleLine(true);
         e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         e.setText(value);
@@ -578,7 +594,7 @@ public final class MainActivity extends Activity {
         LinearLayout l=column();
         l.setPadding(dp(18),dp(8),dp(18),dp(8));
         s.addView(l);
-        EditText bank=field(l,"Банк",original.bank,"Название банка");
+        EditText bank=bankField(l,original.bank);
         EditText card=field(l,"Карта, если известна",original.card,"Название или последние 4 цифры");
         text(l,"Тип предложения",13,TEAL,true);
         String[] kinds={"Категория","Партнёр","Сервис"};
@@ -597,6 +613,7 @@ public final class MainActivity extends Activity {
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Предложение").setView(s)
                 .setPositiveButton("Готово",null).setNegativeButton("Отмена",null).create();
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             Offer o=new Offer();

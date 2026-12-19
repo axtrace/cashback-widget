@@ -1,0 +1,39 @@
+<resources>
+    <style name="UpdateNote">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:textColor">#4A627D</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+    <style name="UpdateChoice">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">54dp</item>
+        <item name="android:switchPadding">12dp</item>
+        <item name="android:textColor">#142C4B</item>
+        <item name="android:textSize">17sp</item>
+    </style>
+    <string name="update_title">Обновления</string>
+    <string name="update_current">Установлена «Кеша» %1$s</string>
+    <string name="update_time">Последняя проверка %1$s</string>
+    <string name="update_check">Проверить сейчас</string>
+    <string name="update_auto">Проверять автоматически</string>
+    <string name="update_wifi">Скачивать по Wi-Fi</string>
+    <string name="update_schedule">Android запускает проверку примерно раз в сутки. Автозагрузка работает только по безлимитному Wi-Fi. Установку всегда подтверждаете вы.</string>
+    <string name="update_privacy">Обновления поступают из axtrace/cashback-widget на GitHub. Скриншоты, предложения, названия банков и карт остаются на устройстве.</string>
+    <string name="update_ready">Версия %1$s готова к установке</string>
+    <string name="update_available">Доступна «Кеша» %1$s</string>
+    <string name="update_install">Установить %1$s</string>
+    <string name="update_download">Скачать %1$s · %2$.1f МБ</string>
+    <string name="update_initial">Проверить новые версии на GitHub</string>
+    <string name="update_no">Новых версий нет</string>
+    <string name="update_wait">Проверяю версию…</string>
+    <string name="update_loading">Скачиваю и проверяю обновление…</string>
+    <string name="update_verifying">Проверяю файл и подпись…</string>
+    <string name="update_allow">Разрешить установку</string>
+    <string name="update_permission">Android просит разрешить «Кеше» установку приложений из этого источника. Включите разрешение, вернитесь сюда и ещё раз нажмите «Установить». После обновления разрешение можно отключить.</string>
+    <string name="update_settings">Открыть настройки</string>
+    <string name="update_cannot">Не удалось открыть установщик или настройки. Проверьте разрешение на установку приложений для «Кеши».</string>
+    <string name="update_bad_apk">Файл не прошёл проверку. Скачайте обновление заново.</string>
+</resources>
