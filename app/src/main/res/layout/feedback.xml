@@ -4,27 +4,27 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:padding="18dp">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/feedback" android:textColor="#142C4B" android:textSize="28sp"
+            android:text="@string/feedback" android:textColor="#F4F7FB" android:textSize="28sp"
             android:textStyle="bold"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="14dp" android:text="@string/feedback_prompt"
-            android:textColor="#142C4B" android:textSize="17sp"/>
+            android:textColor="#F4F7FB" android:textSize="17sp"/>
         <EditText android:id="@+id/message" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="12dp" android:background="@drawable/feedback_field"
             android:importantForAutofill="no" android:inputType="textMultiLine|textCapSentences|textNoSuggestions"
             android:imeOptions="flagNoPersonalizedLearning" android:minLines="6" android:maxLines="12"
             android:maxLength="4000" android:padding="15dp" android:gravity="top|start"
-            android:textSize="16sp" android:hint="@string/feedback_hint" android:textColor="#142C4B"
-            android:textColorHint="#4A627D"/>
+            android:textSize="16sp" android:hint="@string/feedback_hint" android:textColor="#F4F7FB"
+            android:textColorHint="#B9C9D9"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="10dp" android:layout_marginBottom="8dp"
-            android:text="@string/feedback_notice" android:textColor="#4A627D" android:textSize="14sp"/>
+            android:text="@string/feedback_notice" android:textColor="#B9C9D9" android:textSize="14sp"/>
         <Button android:id="@+id/issues" style="@style/FeedbackButton" android:text="@string/feedback_issues"
-            android:backgroundTint="#006B57" android:textColor="#FFFFFF"/>
+            android:backgroundTint="#83E4C0" android:textColor="#101B2B"/>
         <Button android:id="@+id/share" style="@style/FeedbackButton" android:text="@string/feedback_share"/>
         <Button android:id="@+id/copy" style="@style/FeedbackButton" android:text="@string/feedback_copy"/>
         <Button android:id="@+id/community" style="@style/FeedbackButton" android:text="@string/community"/>
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="@string/community_note" android:textColor="#4A627D" android:textSize="13sp"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="@string/community_note" android:textColor="#B9C9D9" android:textSize="13sp"/>
         <Button android:id="@+id/back" style="@style/FeedbackButton" android:text="@string/feedback_back"
             android:background="?android:attr/selectableItemBackground"/>
     </LinearLayout>

@@ -22,7 +22,8 @@ final class BrandProbe {
         check(context,seen,R.drawable.bank_alfabank,"Альфа-Банк"," Альфа   Банк ","Alfa Bank");
         check(context,seen,R.drawable.bank_rocketbank,"Рокетбанк","Rocket Bank");
         check(context,seen,R.drawable.bank_ozon,"Ozon Банк","Озон Банк","Ozon Bank");
-        check(context,seen,R.drawable.bank_sber,"Сбербанк","Сбер","СберБанк России","SberBank");
+        check(context,seen,R.drawable.bank_sber,"Сбербанк","Сбер","Сбербанк России","СберБанк России",
+                "СберКарта","Sber","SberBank","ПАО «Сбербанк»");
         check(context,seen,R.drawable.bank_yandex,"Яндекс Банк","Яндекс Пэй","Карта Яндекс Пэй","Yandex Pay");
 
         for (String bank:new String[]{"МТС Банк","ВБ Банк","Банк Север","СберЗдоровье","Альфа-Банк Плюс"}) {

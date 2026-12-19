@@ -46,7 +46,7 @@ public class CashWidget extends AppWidgetProvider {
                 else Store.prefs(c).edit().putBoolean("banks"+id,i.getBooleanExtra("banks",false)).apply();
                 update(c,id);
             }
-        } else if (DAY.equals(action) || Intent.ACTION_DATE_CHANGED.equals(action)
+        } else if (Intent.ACTION_BOOT_COMPLETED.equals(action) || DAY.equals(action) || Intent.ACTION_DATE_CHANGED.equals(action)
                 || Intent.ACTION_TIME_CHANGED.equals(action) || Intent.ACTION_TIMEZONE_CHANGED.equals(action)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) refresh(c);
         else super.onReceive(c,i);

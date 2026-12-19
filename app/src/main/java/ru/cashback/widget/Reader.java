@@ -36,7 +36,12 @@ final class Reader implements AutoCloseable {
         private Page(String text,String error) {
             this.text = text==null?"":text;
             this.error = error;
-            drafts = Parser.parse(text,LocalDate.now());
+            drafts = Parser.parse(this.text,LocalDate.now());
+            normalize(); 
+        }
+        private void normalize() {
+            for (Offer o:drafts)
+                if ("Категория".equals(o.kind)) o.category=CategoryDictionary.normalize(o.category);
         }
         static Page failed(String error) { return new Page("",error); }
     }
@@ -100,6 +105,7 @@ final class Reader implements AutoCloseable {
             if (!columns.isEmpty()) {
                 page.drafts.clear();
                 page.drafts.addAll(columns);
+                page.normalize();
                 return page;
             }
             if (page.drafts.isEmpty()) {

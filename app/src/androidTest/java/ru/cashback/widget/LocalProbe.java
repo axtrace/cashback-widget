@@ -62,6 +62,33 @@ public final class LocalProbe extends Instrumentation {
             throw new AssertionError("Число вкладок для узких и широких размеров");
     }
 
+    private void verifySharing() {
+        String unique="dictionary-test-"+UUID.randomUUID();
+        Context c=new ContextWrapper(getTargetContext()) {
+            @Override public SharedPreferences getSharedPreferences(String name,int mode) {
+                return getBaseContext().getSharedPreferences(unique,mode);
+            }
+        };
+        try {
+            String name="Химчистки";
+            if (CategorySharing.participationEnabled(c) || CategorySharing.draftIntent(c,name)!=null
+                    || CategorySharing.draftClip(c,name)!=null) throw new AssertionError("Нет согласия");
+            CategorySharing.setParticipationEnabled(c,true);
+            Intent empty=CategorySharing.draftIntent(c,name);
+            ClipData clip=CategorySharing.draftClip(c,name);
+            if (empty==null || !Intent.ACTION_VIEW.equals(empty.getAction()) || empty.getExtras()!=null
+                    || empty.getClipData()!=null || !"https://github.com/axtrace/cashback-widget/issues/new".equals(empty.getDataString())
+                    || clip==null || clip.getItemCount()!=1 || !name.contentEquals(clip.getItemAt(0).getText()))
+                throw new AssertionError("Проверьте пустую форму и отдельный текст для буфера");
+            for (String invalid:new String[]{"Sber","1234","Карта 2981","Текст\nснимка","https://example.org"})
+                if (CategorySharing.draftIntent(c,invalid)!=null || CategorySharing.draftClip(c,invalid)!=null)
+                    throw new AssertionError("Обнаружены посторонние данные");
+            CategorySharing.setParticipationEnabled(c,false);
+            if (CategorySharing.draftIntent(c,name)!=null || CategorySharing.draftClip(c,name)!=null)
+                throw new AssertionError("Разрешение отозвано");
+        } finally { getTargetContext().deleteSharedPreferences(unique); }
+    }
+
     private void verifyFeedback() {
         Intent group=FeedbackActivity.communityIntent();
         if (!Intent.ACTION_VIEW.equals(group.getAction()) || group.getExtras()!=null || group.getClipData()!=null
@@ -160,6 +187,9 @@ public final class LocalProbe extends Instrumentation {
                 finish(-1,result);
                 return;
             }
+            verifySharing();
+            result.putString("dictionary","off, consent, isolated clip, empty GitHub URL, rejection, revocation OK");
+            result.putString("editor",OfferEditorProbe.verify());
             PickerProbe.verify(getTargetContext());
             result.putString("picker","system picker, SAF, single/multi, limits, URI grants OK");
             result.putString("names",BankNamesProbe.verify(getTargetContext()));
@@ -168,6 +198,8 @@ public final class LocalProbe extends Instrumentation {
             verify(reader,"B","Восток","Мир 4567","Супермаркеты 10|Кино 4|АЗС 6 только онлайн");
             verify(reader,"C","Север","Мир 1234","Супермаркеты 5|Аптеки 9|Кафе 2");
             result.putString("result","OCR OK, 9/9");
+            ColumnsProbe.verify(reader);
+            result.putString("columns","Light and dark rates, service rows OK");
             verifyWidgets();
             result.putString("widgets","4/4");
             verifyFeedback();

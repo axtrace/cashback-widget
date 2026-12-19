@@ -18,7 +18,9 @@ public final class Parser {
         return Pattern.compile(s, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     }
 
-    private static final Pattern RATE = re("(?<![\\d.,+\\-])(до |от )?(\\d{1,3}(?:[.,]\\d{1,3})?) *%");
+    private static final Pattern RATE = re("(?<![\\d.,+−–—/\\-])(до |от )?(\\d{1,3}(?:[.,]\\d{1,3})?) *%");
+    private static final Pattern SERVICE = re("^(?:получить|активировать|условия|копится до|акция до|"
+            + "подробнее|подключить|платите через|возврат баллов)\\b.*");
     private static final Pattern BANK = re("^(?:банк *[:—-]? +.{1,55}|банк: *.{1,55}|"
             + "[\\p{L} .-]{1,40}банк|сбер|втб|тинькофф|райффайзен|альфа|озон банк|мтс банк)$");
     private static final Pattern CARD = re("^(?:карта\\b *[:—-]? *(.{1,60})"
@@ -40,8 +42,60 @@ public final class Parser {
             + DATE);
     private static final Pattern PERIOD = re("^(?:(?:категории|к[эе]шб[эе]к|категории к[эе]шб[эе]ка|выгода|повышенный к[эе]шб[эе]к) )?"
             + "(?:на |за |в )?(" + MONTH + ")(?: (\\d{4}))?(?: г\\.?)?$");
-    private static final Pattern MONTH_IN_HEADER = re("(?:^| )(?:в|на|за) +("+MONTH+")(?: +(\\d{4}))?(?= |$|[.,!])");
+    private static final Pattern MONTH_IN_HEADER = re("\\b(?:категории|к[эе]шб[эе]к[а]?|выгода|свои *плюсы)"
+            + " +(?:в|на|за) +("+MONTH+")(?: +(\\d{4}))?(?= |$|[.,!])");
     private static final Pattern LEGACY = re("(?:^| · )(В "+MONTH+") · уточните год$");
+
+    static String sharedCards(String text) {
+        if (re("\\bпо\\s+картам[ :\\s]+(?:black|бл[эе]к)\\s+и\\s+(?:платинум|platinum)\\b").matcher(text).find()) return "Black и Платинум";
+        Matcher m=re("(?:к[эе]шб[эе]к +)?по +картам[ :]+([a-zа-яё0-9 -]{2,36} +и +[a-zа-яё0-9 -]{2,36})(?= *[\\n\\r]|$)").matcher(text);
+        if (!m.find()) return "";
+        String names=m.group(1).trim().replaceAll(" +"," ");
+        return blackPlatinum(names)?"Black и Платинум":names;
+    }
+    static boolean blackPlatinum(String s) {
+        return Book.key(s).matches("(?:black|бл[эе]к) и (?:платинум|platinum)");
+    }
+
+    static boolean payHeader(String text) {
+        // Латинские буквы и М вместо И встречаются в заголовках при смешанном OCR.
+        return re("(?<!\\p{L})[сc][вb][оo][иимmn] *плюс[ыь]?(?!\\p{L})").matcher(Book.key(text)).find();
+    }
+
+    private static String cardName(Matcher card) {
+        String name=card.group(1)!=null?card.group(1):card.group(2);
+        return Book.key(name).equals("пэй")?"Карта Пэй":name;
+    }
+
+    // null означает разные карты на одном снимке. Тогда используем построчный разбор.
+    static String columnCard(String text) {
+        String found=sharedCards(text);
+        for (String line:text.split("[\\r\\n\\f]+")) {
+            if (line.contains("%")) continue;
+            Matcher card=CARD.matcher(line.trim().replaceAll("[\\p{Zs}\\t]+"," "));
+            if (!card.matches()) continue;
+            String name=cardName(card);
+            if (!found.isEmpty() && !Book.key(found).equals(Book.key(name))) return null;
+            found=name;
+        }
+        return found;
+    }
+
+    static boolean service(String label) {
+        return SERVICE.matcher(clean(label)).matches();
+    }
+
+    private static String rateValue(Matcher rate) {
+        BigDecimal value=new BigDecimal(rate.group(2).replace(',','.'));
+        if (value.signum()<=0 || value.compareTo(BigDecimal.valueOf(100))>0) return "";
+        return value.stripTrailingZeros().toPlainString();
+    }
+
+    /** В правой колонке уже отделены название и значок. Принимаем число только целиком. */
+    static String columnRate(String text) {
+        Matcher m=RATE.matcher(text.replaceAll("[\\p{Zs}\\t]+"," ").trim());
+        return m.matches() && m.group(1)==null?rateValue(m):"";
+    }
 
     private static int month(String name) {
         String lower = name.toLowerCase(Locale.ROOT);
@@ -65,8 +119,19 @@ public final class Parser {
 
     static Offer headerMonth(String text, LocalDate today) {
         Offer result=new Offer();
-        Matcher m=MONTH_IN_HEADER.matcher(text);
-        if (m.find()) setMonth(result,m,today);
+        for (String line:text.split("[\\r\\n\\f]+")) {
+            String label=line.trim().replaceAll("[\\p{Zs}\\t]+"," ");
+            if (service(label)) continue;
+            Matcher m=PERIOD.matcher(label);
+            if (!m.matches()) {
+                m=MONTH_IN_HEADER.matcher(label);
+                if (!m.find()) continue;
+            }
+            Offer period=new Offer();
+            setMonth(period,m,today);
+            if (!result.start.isEmpty() && !period.start.equals(result.start)) return new Offer();
+            result=period;
+        }
         return result;
     }
 
@@ -118,7 +183,7 @@ public final class Parser {
 
     private static boolean category(String s) {
         return s.length() <= 80 && s.matches(".*\\p{L}.*") && !s.contains("%")
-                && !HEADER.matcher(s).matches() && !TERMS.matcher(s).lookingAt();
+                && !service(s) && !HEADER.matcher(s).matches() && !TERMS.matcher(s).lookingAt();
     }
 
     private static void assignDates(Offer to, Offer from) {
@@ -137,7 +202,7 @@ public final class Parser {
         for (String raw : text.replace('\r', '\n').split("[\\n\\f]+")) {
             String line = raw.replaceAll("[\\p{Zs}\\t]+", " ").trim();
             if (line.isEmpty()) continue;
-            if (line.matches("^\\d{1,2}:\\d{2}.*%.*") || re("^(?:получить|активировать|копится до|акция до)\\b.*").matcher(line).matches()) {
+            if (line.matches("^\\d{1,2}:\\d{2}.*%.*") || service(line)) {
                 pending = "";
                 previous = null;
                 continue;
@@ -170,7 +235,7 @@ public final class Parser {
                 } else if (card.matches()) {
                     if (bankDefaults == null) bankDefaults = context.copy();
                     context = bankDefaults.copy();
-                    context.card = card.group(1) != null ? card.group(1) : card.group(2);
+                    context.card = cardName(card);
                     assignDates(context, local);
                 } else if (TERMS.matcher(body).lookingAt()) {
                     if (previous != null) {
@@ -203,17 +268,19 @@ public final class Parser {
             previous = null;
             Matcher rate = RATE.matcher(body);
             if (!rate.find() || body.indexOf('%') != body.lastIndexOf('%')) continue;
+            String prefix=body.substring(0,rate.start());
+            if (prefix.matches(".*(?:[+−/]|\\d[.,\\-–—]) *$") || prefix.matches("[\\-–—] *")) continue;
             String before = clean(body.substring(0, rate.start()));
             String after = clean(body.substring(rate.end()));
+            if (service(before) || service(after)) continue;
             if (before.isEmpty() && after.isEmpty()) {
                 if (line.equals(body)) pending = body;
                 continue;
             }
-            BigDecimal number = new BigDecimal(rate.group(2).replace(',', '.'));
-            if (number.signum() <= 0 || number.compareTo(BigDecimal.valueOf(100)) > 0) continue;
             Offer draft = context.copy();
             assignDates(draft, local);
-            draft.rate = number.stripTrailingZeros().toPlainString();
+            draft.rate = rateValue(rate);
+            if (draft.rate.isEmpty()) continue;
             if (rate.group(1) != null) append(draft, rate.group(1) + draft.rate + "%");
             String label = before.isEmpty() ? re("^на +").matcher(after).replaceFirst("") : before;
             Matcher terms = TERMS.matcher(label);

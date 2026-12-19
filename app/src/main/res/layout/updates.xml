@@ -4,18 +4,18 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:padding="20dp">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/update_title" android:textColor="#142C4B" android:textSize="28sp"
+            android:text="@string/update_title" android:textColor="#F4F7FB" android:textSize="28sp"
             android:textStyle="bold"/>
         <TextView android:id="@+id/update_current" style="@style/UpdateNote"/>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="18dp" android:background="@drawable/feedback_field"
             android:padding="15dp" android:orientation="vertical">
             <TextView android:id="@+id/update_status" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:textColor="#142C4B"
+                android:layout_height="wrap_content" android:textColor="#F4F7FB"
                 android:textSize="18sp" android:textStyle="bold" android:accessibilityLiveRegion="polite"/>
             <TextView android:id="@+id/update_time" style="@style/UpdateNote"/>
             <Button android:id="@+id/update_action" style="@style/FeedbackButton"
-                android:backgroundTint="#006B57" android:textColor="#FFFFFF"/>
+                android:backgroundTint="#83E4C0" android:textColor="#101B2B"/>
             <Button android:id="@+id/update_check" style="@style/FeedbackButton"
                 android:text="@string/update_check"/>
         </LinearLayout>

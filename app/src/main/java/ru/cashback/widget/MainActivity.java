@@ -15,10 +15,10 @@ import java.util.*;
 import static android.view.ViewGroup.LayoutParams.*;
 
 public final class MainActivity extends Activity {
-    private static final int INK=0xff142c4b, TEAL=0xff006b57, LIGHT=0xffd9f6eb, MUTED=0xff4a627d,
-            WHITE=0xffffffff, WARN=0xff974213, RED=0xffae2759, PICK=54;
+    private static final int INK=0xfff4f7fb, TEAL=0xff83e4c0, LIGHT=0xff20394a, MUTED=0xffb9c9d9,
+            PANEL=0xff192b40, BACK=0xff101b2b, WARN=0xffc7dadf, RED=0xffffa7be, PICK=54;
     private static final int HOME=0, REVIEW=1, WAIT=2;
-    private LinearLayout body, footer;
+    private LinearLayout body, footer, results;
     private ScrollView scroll;
     private State state;
 
@@ -26,7 +26,8 @@ public final class MainActivity extends Activity {
     private static final class State {
         MainActivity owner;
         int screen, done, count;
-        boolean banks;
+        boolean banks, expanded;
+        String query="";
         String group;
         ArrayList<Offer> saved;
         Offer editing;
@@ -59,7 +60,7 @@ public final class MainActivity extends Activity {
         state.owner = this;
         try { if (state.saved == null) state.saved = Store.load(this); }
         catch (IllegalStateException ex) {
-            new AlertDialog.Builder(this).setMessage(ex.getMessage()).setCancelable(false)
+            new ProtectedDialog(this).setMessage(ex.getMessage()).setCancelable(false)
                     .setPositiveButton("Закрыть",(d,w)->finish()).show();
             return;
         }
@@ -85,7 +86,12 @@ public final class MainActivity extends Activity {
         super.onResume();
         UpdateJob.ensure(this);
         if (state.screen == HOME && state.saved != null) {
-            try { int y=scroll==null ? 0 : scroll.getScrollY(); state.saved = Store.load(this); draw(); scroll.post(()->scroll.scrollTo(0,y)); }
+            try { int y=scroll==null ? 0 : scroll.getScrollY(); ArrayList<Offer> latest=Store.load(this);
+                if (!sameContents(state.saved,latest)) {
+                    state.saved=latest;
+                    if (latest.isEmpty()) state.query="";
+                }
+                draw(); scroll.post(()->scroll.scrollTo(0,y)); }
             catch (IllegalStateException ex) { toast(ex.getMessage()); finish(); }
         }
     }
@@ -111,7 +117,7 @@ public final class MainActivity extends Activity {
     }
     private LinearLayout card(LinearLayout parent) {
         LinearLayout l = column();
-        l.setBackground(shape(WHITE,18));
+        l.setBackground(shape(PANEL,18));
         l.setPadding(dp(15),dp(10),dp(15),dp(10));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MATCH_PARENT,WRAP_CONTENT);
         p.topMargin = dp(10);
@@ -135,7 +141,7 @@ public final class MainActivity extends Activity {
         b.setText(label);
         b.setTextSize(15);
         b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setTextColor(primary?WHITE:TEAL);
+        b.setTextColor(primary?BACK:TEAL);
         b.setBackground(shape(primary?TEAL:LIGHT,15));
         b.setMinHeight(dp(48));
         b.setMinimumHeight(dp(48));
@@ -151,11 +157,13 @@ public final class MainActivity extends Activity {
 
     private void draw() {
         // Разрешаем снимок только стартовой страницы без данных.
-        if (state.screen==HOME && state.group==null && state.saved.isEmpty() && state.pages.isEmpty())
+        if (state.screen==HOME && state.group==null && state.query.isEmpty() && state.saved.isEmpty() && state.pages.isEmpty())
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         LinearLayout root = column();
         root.setFitsSystemWindows(true);
+        root.setFocusableInTouchMode(true);
+        root.requestFocus();
         scroll = new ScrollView(this);
         scroll.setSaveEnabled(false);
         body = column();
@@ -175,119 +183,224 @@ public final class MainActivity extends Activity {
         } else review();
     }
 
+    private final BroadcastReceiver dateChanged=new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (state.screen==HOME && state.saved!=null) renderOffers();
+        }
+    };
+    @Override protected void onStart() {
+        super.onStart();
+        IntentFilter filter=new IntentFilter(Intent.ACTION_DATE_CHANGED);
+        filter.addAction(Intent.ACTION_TIME_CHANGED);
+        filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        if (Build.VERSION.SDK_INT>=33) registerReceiver(dateChanged,filter,RECEIVER_NOT_EXPORTED);
+        else registerReceiver(dateChanged,filter);
+    }
+    @Override protected void onStop() {
+        unregisterReceiver(dateChanged);
+        super.onStop();
+    }
+
+    private Button icon(LinearLayout parent,String glyph,String label,Runnable action) {
+        Button b=button(parent,glyph,false,action);
+        b.setContentDescription(label);
+        b.setTooltipText(label);
+        b.setPadding(0,0,0,0);
+        b.setTextSize(24);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(48),dp(48));
+        lp.leftMargin=dp(6);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
     private void home() {
         if (state.group!=null) {
-            text(body,state.group,30,INK,true);
+            text(body,state.group,26,INK,true);
             button(body,"← Все предложения",false,()->{state.group=null; draw();});
         } else {
-            android.content.res.Configuration config=getResources().getConfiguration();
-            boolean stacked=config.screenWidthDp<320*config.fontScale;
-            LinearLayout header=stacked?body:row(body);
-            TextView title=text(header,"Кеша",29,INK,true);
-            android.graphics.drawable.Drawable icon=getDrawable(R.drawable.icon);
-            icon.setBounds(0,0,dp(43),dp(43));
-            title.setCompoundDrawables(icon,null,null,null);
+            LinearLayout header=row(body);
+            TextView title=text(header,"Кеша",27,INK,true);
+            android.graphics.drawable.Drawable logo=getDrawable(R.drawable.icon);
+            logo.setBounds(0,0,dp(40),dp(40));
+            title.setCompoundDrawables(logo,null,null,null);
             title.setCompoundDrawablePadding(dp(9));
             title.setGravity(Gravity.CENTER_VERTICAL);
-            if (!stacked) stretch(title);
-            button(header,getString(R.string.feedback),false,
-                    ()->startActivity(new Intent(this,FeedbackActivity.class)));
+            stretch(title);
+            icon(header,"↕","Сортировка · "+order().title,this::chooseOrder);
+            icon(header,"⋯","Настройки",this::settings);
             LinearLayout tabs = row(body);
             button(tabs,"Категории",!state.banks,()->{state.banks=false;draw();});
             button(tabs,"Банки",state.banks,()->{state.banks=true;draw();});
-            LinearLayout settings=row(body);
-            Button order=button(settings,"↕  "+order().title,false,this::chooseOrder);
-            order.setContentDescription("Сортировка · "+order().title);
-            order.setTextSize(14);
-            order.setBackground(shape(0xffe6eefb,13));
-            order.setTextColor(INK);
-            Button updates=button(settings,UpdateActivity.label(this),false,
-                    ()->startActivity(new Intent(this,UpdateActivity.class)));
-            updates.setTextSize(14);
-            updates.setTextColor(0xff99315e);
-            updates.setBackground(shape(0xfffce6f0,13));
+            if (!state.saved.isEmpty()) {
+                LinearLayout find=row(body);
+                find.setPadding(0,dp(10),0,0);
+                EditText search=new EditText(this);
+                search.setHint("Поиск по категориям");
+                search.setTextColor(INK);
+                search.setHintTextColor(MUTED);
+                search.setSingleLine(true);
+                search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                        | android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+                search.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                search.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+                search.setBackground(shape(PANEL,14));
+                search.setPadding(dp(14),0,dp(10),0);
+                search.setTextSize(16);
+                search.setText(state.query);
+                search.setSelection(state.query.length());
+                find.addView(search,new LinearLayout.LayoutParams(0,dp(48),1));
+                Button clear=icon(find,"×","Очистить поиск",()->search.setText(""));
+                clear.setVisibility(state.query.isEmpty()?View.GONE:View.VISIBLE);
+                search.addTextChangedListener(new TextWatcher() {
+                    public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+                    public void onTextChanged(CharSequence s,int start,int before,int count) {}
+                    public void afterTextChanged(Editable s) {
+                        state.query=s.toString();
+                        clear.setVisibility(s.length()==0?View.GONE:View.VISIBLE);
+                        renderOffers();
+                    }
+                });
+            }
         }
-        LocalDate today = LocalDate.now();
-        List<Book.Group> groups = Book.groups(state.saved,state.banks,today,order());
+        results=column();
+        body.addView(results);
+        renderOffers();
+        if (state.group==null && state.saved.isEmpty()) {
+            LinearLayout demo=card(body);
+            text(demo,"Пример виджета",14,TEAL,true);
+            String[][] sample={{"Все покупки","1%","Т-Банк"},{"Супермаркеты","10%","Яндекс Пэй"},{"Аптеки","7,5%","Сбер"}};
+            for (String[] row:sample) {
+                LinearLayout line=row(demo);
+                stretch(text(line,row[0],16,INK,false));
+                TextView rate=text(line,row[1],16,INK,true);
+                badge(rate,row[2]);
+            }
+            text(body,"Снимки и данные предложений остаются на телефоне. Кеша подключается к сети только для обновлений.",14,MUTED,false);
+            pinWidget();
+        }
+        Button choose=button(footer,"Выбрать скриншоты",true,this::pick);
+        choose.setTooltipText("Удерживайте, чтобы выбрать через «Файлы»");
+        choose.setOnLongClickListener(v->{ pickFiles(); return true; });
+        button(footer,"Добавить вручную",false,()->edit(new Offer(),o->reviewOne(null,o)));
+    }
+
+    private void pinWidget() {
+        AppWidgetManager manager=AppWidgetManager.getInstance(this);
+        if (manager.isRequestPinAppWidgetSupported())
+            button(body,"Добавить виджет",false,()->chooseWidget(manager));
+        else text(body,"В меню виджетов главного экрана выберите «Кеша» и размер.",15,MUTED,false);
+    }
+
+    private void settings() {
+        List<String> names=new ArrayList<>();
+        List<Runnable> actions=new ArrayList<>();
+        names.add(UpdateActivity.label(this));
+        actions.add(()->startActivity(new Intent(this,UpdateActivity.class)));
+        names.add("Словарь категорий");
+        actions.add(()->CategorySharing.show(this));
+        names.add("Добавить виджет");
+        actions.add(()->chooseWidget(AppWidgetManager.getInstance(this)));
+        names.add(getString(R.string.feedback));
+        actions.add(()->startActivity(new Intent(this,FeedbackActivity.class)));
+        List<Offer> expired=OfferDates.expired(state.saved,LocalDate.now());
+        if (!expired.isEmpty()) {
+            names.add("Удалить истёкшие ("+expired.size()+")");
+            actions.add(()->remove(expired,false,true));
+        }
+        if (!state.saved.isEmpty()) {
+            List<Offer> all=new ArrayList<>(state.saved);
+            names.add("Удалить все предложения ("+all.size()+")");
+            actions.add(()->remove(all,true,false));
+        }
+        new ProtectedDialog(this).setTitle("Настройки")
+                .setItems(names.toArray(new String[0]),(d,i)->actions.get(i).run())
+                .setNegativeButton("Закрыть",null).show();
+    }
+
+    private void renderOffers() {
+        results.removeAllViews();
+        LocalDate today=LocalDate.now();
+        List<Offer> matched=new ArrayList<>(), future=new ArrayList<>(), expired=new ArrayList<>();
+        for (Offer o:state.saved) {
+            if (!CategoryDictionary.matches(o.category,state.query)) continue;
+            if (Book.active(o,today)) matched.add(o);
+            else if (OfferDates.expired(o,today)) expired.add(o);
+            else future.add(o);
+        }
+        if (!state.saved.isEmpty() && state.group==null) {
+            TextView sort=text(results,order().title,13,MUTED,false);
+            sort.setPadding(0,dp(11),0,0);
+        }
         int count=0;
-        for (Book.Group g : groups) {
+        for (Book.Group g:Book.groups(matched,state.banks,today,order())) {
             if (state.group!=null && !Book.key(state.group).equals(Book.key(g.name))) continue;
             count++;
-            LinearLayout panel = card(body);
+            LinearLayout panel=card(results);
             if (state.group==null) {
-                TextView heading=text(panel,g.name,19,INK,true);
+                TextView heading=text(panel,g.name,18,INK,true);
                 if (state.banks) badge(heading,g.name);
             }
-            for (Offer o : g.offers) {
-                LinearLayout item = column();
+            for (Offer o:g.offers) {
+                LinearLayout item=column();
                 panel.addView(item,new LinearLayout.LayoutParams(MATCH_PARENT,WRAP_CONTENT));
-                item.setPadding(0,dp(4),0,dp(5));
-                LinearLayout line = row(item);
+                LinearLayout line=row(item);
                 TextView label=text(line,state.banks?Book.name(o):
                         o.bank+(Book.visible(o.card).isEmpty()?"":" · "+Book.visible(o.card)),16,INK,false);
                 if (!state.banks) badge(label,o.bank);
                 stretch(label);
-                text(line,Book.percent(o),22,TEAL,true);
+                text(line,Book.percent(o),21,TEAL,true);
                 if (state.banks && !Book.visible(o.card).isEmpty()) text(item,Book.visible(o.card),14,MUTED,false);
-                if (!Book.visible(o.condition).isEmpty()) text(item,Book.visible(o.condition),14,WARN,true);
+                if (!Book.visible(o.condition).isEmpty()) text(item,Book.visible(o.condition),14,INK,true);
                 String period=Book.compactPeriod(o,today);
                 if (!period.isEmpty()) text(item,period,13,MUTED,false);
-                item.setOnClickListener(v -> actions(o));
+                interactive(item,o);
             }
         }
         if (count==0) {
-            LinearLayout panel = card(body);
-            text(panel,state.saved.isEmpty()?"Какой картой платить?":"Сейчас нет активных предложений",20,INK,true);
-            text(panel,"Выберите снимки здесь или в галерее нажмите «Поделиться» → «Кеша». Проверьте предложения перед сохранением.",16,MUTED,false);
-            if (state.saved.isEmpty() && state.group==null) {
-                LinearLayout demo=card(body);
-                demo.setBackground(shape(0xff172841,18));
-                text(demo,"Пример виджета",13,0xffffd66b,true);
-                String[][] sample={{"Все покупки","1%","Т-Банк"},{"Супермаркеты","10%","Яндекс Пэй"},{"Аптеки","7,5%","Сбер"}};
-                for (String[] row:sample) {
-                    LinearLayout line=row(demo);
-                    stretch(text(line,row[0],16,WHITE,false));
-                    TextView rate=text(line,row[1],16,WHITE,true);
-                    android.graphics.drawable.Drawable bank=new android.graphics.drawable.BitmapDrawable(getResources(),BankIcon.of(this,row[2]));
-                    bank.setBounds(0,0,dp(22),dp(22));
-                    rate.setCompoundDrawables(null,null,bank,null);
-                    rate.setCompoundDrawablePadding(dp(9));
-                    rate.setGravity(Gravity.CENTER_VERTICAL);
-                }
-            }
-        } else text(body,"Нажмите на предложение, чтобы изменить или удалить его.",14,MUTED,false);
-        if (state.group==null) {
-            LinearLayout inactive = null;
-            for (Offer o : state.saved) if (!Book.active(o,today)) {
-                if (inactive==null) {
-                    inactive = card(body);
-                    text(inactive,"Вне срока действия",18,MUTED,true);
-                }
-                TextView t=text(inactive,(Book.before(o.end,today.toString())?"Истекло":"Скоро")+" · "+Book.describe(o),15,MUTED,false);
-                t.setPadding(0,dp(10),0,dp(10));
-                t.setOnClickListener(v->actions(o));
-            }
-            LinearLayout widget=card(body);
-            text(widget,"На главном экране",18,INK,true);
-            text(widget,"В списке виджетов выберите «Кеша» и размер. В меню ⋯ можно изменить масштаб, порядок категорий и банк для каждого виджета.",15,MUTED,false);
-            AppWidgetManager mgr=AppWidgetManager.getInstance(this);
-            if (mgr.isRequestPinAppWidgetSupported())
-                button(widget,"Добавить виджет",false,()->chooseWidget(mgr));
+            LinearLayout panel=card(results);
+            if (state.saved.isEmpty()) {
+                text(panel,"Какой картой платить?",20,INK,true);
+                text(panel,"Выберите снимки здесь или в галерее нажмите «Поделиться» → «Кеша». Проверьте предложения перед сохранением.",16,MUTED,false);
+            } else text(panel,state.query.isEmpty()?"Нет действующих предложений":"Нет действующих предложений по запросу",16,MUTED,false);
         }
-        text(body,"Снимки распознаются на телефоне. Снимки, текст и сведения о банках и картах остаются на устройстве. Интернет используется только для проверки и загрузки обновлений.",13,MUTED,false);
-        Button choose=button(footer,"Выбрать скриншоты",true,this::pick);
-        choose.setTooltipText("Удерживайте, чтобы выбрать через «Файлы»");
-        choose.setOnLongClickListener(v->{ pickFiles(); return true; });
-        button(footer,"Добавить вручную",false,()->edit(new Offer(),o->{
-            state.editing=null;
-            state.pages.clear();
-            Reader.Page p=new Reader.Page("");
-            p.imported=false;
-            p.drafts.add(o);
-            state.pages.add(p);
-            state.screen=REVIEW;
-            draw();
-        }));
+        if (state.group!=null) return;
+        if (!future.isEmpty()) {
+            future.sort(Comparator.comparing(o->o.start));
+            text(results,"Скоро ("+future.size()+")",17,INK,true).setPadding(0,dp(15),0,0);
+            for (Offer o:future) inactive(o,false);
+        }
+        if (!expired.isEmpty()) {
+            button(results,(state.expanded?"▴  ":"▾  ")+"Истёкшие ("+expired.size()+")",false,()->{
+                state.expanded=!state.expanded;
+                renderOffers();
+            });
+            if (state.expanded) {
+                expired.sort((a,b)->b.end.compareTo(a.end));
+                for (Offer o:expired) inactive(o,true);
+                if (state.query.trim().isEmpty())
+                    button(results,"Удалить все истёкшие ("+expired.size()+")",false,()->remove(expired,false,true));
+            }
+        }
+    }
+
+    private void inactive(Offer o,boolean past) {
+        LinearLayout panel=card(results);
+        if (past) panel.setBackground(shape(0xff282f38,16));
+        int shade=past?0xffc1c6cb:INK;
+        text(panel,(past?"Истекло "+Book.show(o.end):"С "+Book.show(o.start)),14,shade,false);
+        LinearLayout line=row(panel);
+        stretch(text(line,Book.name(o),17,shade,true));
+        text(line,Book.percent(o),18,shade,true);
+        text(panel,o.bank+(Book.visible(o.card).isEmpty()?"":" · "+Book.visible(o.card)),15,shade,false);
+        if (!Book.visible(o.condition).isEmpty()) text(panel,Book.visible(o.condition),14,shade,false);
+        interactive(panel,o);
+    }
+
+    private void interactive(LinearLayout item,Offer o) {
+        item.setMinimumHeight(dp(48));
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setOnClickListener(v->actions(o));
+        OfferActions.swipe(item,()->remove(Collections.singletonList(o),false,false));
     }
 
     private void badge(TextView label,String bank) {
@@ -305,7 +418,7 @@ public final class MainActivity extends Activity {
         Book.Order[] values=Book.Order.values();
         String[] labels=new String[values.length];
         for (int i=0;i<values.length;i++) labels[i]=values[i].title;
-        new AlertDialog.Builder(this).setTitle("Сортировка").setSingleChoiceItems(labels,order().ordinal(),(d,i)->{
+        new ProtectedDialog(this).setTitle("Сортировка").setSingleChoiceItems(labels,order().ordinal(),(d,i)->{
             Store.prefs(this).edit().putString("appOrder",values[i].name()).apply();
             d.dismiss();
             draw();
@@ -316,9 +429,9 @@ public final class MainActivity extends Activity {
         WidgetVariant[] variants=WidgetVariant.values();
         String[] labels=new String[variants.length];
         for (int i=0;i<variants.length;i++) labels[i]=getString(variants[i].label);
-        new AlertDialog.Builder(this).setTitle("Размер виджета").setItems(labels,(d,index)->{
+        new ProtectedDialog(this).setTitle("Размер виджета").setItems(labels,(d,index)->{
             try {
-                if (manager.requestPinAppWidget(variants[index].component(this),null,null)) return;
+                if (manager.isRequestPinAppWidgetSupported() && manager.requestPinAppWidget(variants[index].component(this),null,null)) return;
             } catch (IllegalStateException | SecurityException | IllegalArgumentException ignored) {
                 // На некоторых оболочках закрепление доступно только с главного экрана.
             }
@@ -326,26 +439,56 @@ public final class MainActivity extends Activity {
         }).setNegativeButton("Отмена",null).show();
     }
 
+    private static class ProtectedDialog extends AlertDialog.Builder {
+        ProtectedDialog(Context context) { super(context); }
+        @Override public AlertDialog create() {
+            AlertDialog dialog=super.create();
+            dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            return dialog;
+        }
+    }
+
     private void actions(Offer o) {
-        new AlertDialog.Builder(this).setTitle(o.category).setMessage(Book.describe(o))
-            .setPositiveButton("Изменить",(d,w)->edit(o,next->{
-                state.editing=o;
-                state.pages.clear();
-                Reader.Page p=new Reader.Page("");
-                p.imported=false;
-                p.drafts.add(next);
-                state.pages.add(p);
-                state.screen=REVIEW;
-                draw();
-            }))
-            .setNeutralButton("Удалить",(d,w)->new AlertDialog.Builder(this)
-                .setTitle("Удалить предложение?").setMessage(Book.describe(o))
-                .setPositiveButton("Удалить",(a,b)->{
-                    ArrayList<Offer> list=new ArrayList<>(state.saved);
-                    list.remove(o);
-                    commit(list,"Предложение удалено");
-                }).setNegativeButton("Отмена",null).show())
-            .setNegativeButton("Закрыть",null).show();
+        String[] options={"Изменить",o.end.isEmpty()?"Указать срок":"Продлить срок","Удалить"};
+        new ProtectedDialog(this).setTitle(Book.name(o)+" · "+Book.percent(o))
+                .setItems(options,(dialog,i)->{
+                    if (i==0) edit(o,next->reviewOne(o,next));
+                    else if (i==1) OfferActions.extend(this,o,next->{
+                        if (!state.saved.contains(o)) { toast("Список изменился. Выберите предложение заново."); return; }
+                        ArrayList<Offer> working=new ArrayList<>(state.saved);
+                        working.remove(o);
+                        new Merge(working,Collections.singletonList(next),o).advance();
+                    });
+                    else remove(Collections.singletonList(o),false,false);
+                }).setNegativeButton("Отмена",null).show();
+    }
+
+    private void remove(List<Offer> selection,boolean all,boolean onlyExpired) {
+        OfferActions.delete(this,selection,all,()->{
+            if (!state.saved.containsAll(selection) || (all && state.saved.size()!=selection.size())
+                    || (onlyExpired && !new HashSet<>(OfferDates.expired(state.saved,LocalDate.now())).equals(new HashSet<>(selection)))) {
+                toast("Список изменился. Проверьте выбор ещё раз.");
+                return;
+            }
+            ArrayList<Offer> remaining=new ArrayList<>(state.saved);
+            remaining.removeAll(selection);
+            commit(remaining,"Удалено предложений — "+selection.size());
+        });
+    }
+
+    private void reviewOne(Offer original,Offer next) {
+        if (original!=null && !state.saved.contains(original)) {
+            toast("Список изменился. Выберите предложение заново.");
+            return;
+        }
+        state.editing=original;
+        state.pages.clear();
+        Reader.Page p=new Reader.Page("");
+        p.imported=false;
+        p.drafts.add(next);
+        state.pages.add(p);
+        state.screen=REVIEW;
+        draw();
     }
 
     private void pick() {
@@ -443,7 +586,7 @@ public final class MainActivity extends Activity {
             selections.add(box);
             l.addView(box);
         }
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Снимки одного банка").setView(s)
+        AlertDialog dialog=new ProtectedDialog(this).setTitle("Снимки одного банка").setView(s)
                 .setPositiveButton("Далее",null).setNegativeButton("Отмена",null).create();
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();
@@ -474,7 +617,7 @@ public final class MainActivity extends Activity {
         correct.setTextColor(INK);
         if (entries.stream().anyMatch(a->!a.bank.isEmpty())) l.addView(correct);
         TextView error=text(l,"",15,RED,true);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Общие данные").setView(s)
+        AlertDialog dialog=new ProtectedDialog(this).setTitle("Общие данные").setView(s)
                 .setPositiveButton("Применить",null).setNegativeButton("Назад",(d,w)->choosePages()).create();
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -526,7 +669,7 @@ public final class MainActivity extends Activity {
                 button(options,"Изменить",false,()->edit(o,replacement->{
                     p.drafts.set(p.drafts.indexOf(o),replacement);
                     if (o.bank.isEmpty() && p.drafts.stream().anyMatch(a->a.bank.isEmpty()))
-                        new AlertDialog.Builder(this).setTitle("Один банк на снимке?")
+                        new ProtectedDialog(this).setTitle("Один банк на снимке?")
                                 .setMessage("Заполнить пустые поля банка на этом снимке значением «"+replacement.bank+"»?")
                                 .setPositiveButton("Заполнить",(d,w)->{
                                     for (Offer a:p.drafts) if (a.bank.isEmpty()) a.bank=replacement.bank;
@@ -545,12 +688,13 @@ public final class MainActivity extends Activity {
     private void showRaw(String raw) {
         TextView t=new TextView(this);
         t.setText(raw);
+        t.setTextColor(INK);
         t.setTextSize(17);
         t.setTextIsSelectable(true);
         t.setPadding(dp(20),dp(10),dp(20),dp(10));
         ScrollView s=new ScrollView(this);
         s.addView(t);
-        new AlertDialog.Builder(this).setTitle("Распознанный текст").setView(s)
+        new ProtectedDialog(this).setTitle("Распознанный текст").setView(s)
                 .setPositiveButton("Закрыть",null).show();
     }
 
@@ -590,53 +734,7 @@ public final class MainActivity extends Activity {
         return e;
     }
     private void edit(Offer original,java.util.function.Consumer<Offer> apply) {
-        ScrollView s=new ScrollView(this);
-        LinearLayout l=column();
-        l.setPadding(dp(18),dp(8),dp(18),dp(8));
-        s.addView(l);
-        EditText bank=bankField(l,original.bank);
-        EditText card=field(l,"Карта, если известна",original.card,"Название или последние 4 цифры");
-        text(l,"Тип предложения",13,TEAL,true);
-        String[] kinds={"Категория","Партнёр","Сервис"};
-        Spinner kind=new Spinner(this);
-        kind.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,kinds));
-        kind.setSelection(Math.max(0,Arrays.asList(kinds).indexOf(original.kind)));
-        l.addView(kind,new LinearLayout.LayoutParams(MATCH_PARENT,dp(48)));
-        EditText category=field(l,"Название",original.category,"Супермаркеты");
-        EditText rate=field(l,"Кэшбэк, %",original.rate.replace('.',','),"Например, 5 или 2,5");
-        EditText terms=field(l,"Особые условия",original.condition,"Лимит, способ оплаты, магазин");
-        terms.setSingleLine(false);
-        terms.setMaxLines(5);
-        EditText from=field(l,"С какого дня",Book.show(original.start),"ДД.ММ или ДД.ММ.ГГГГ");
-        EditText to=field(l,"По какой день включительно",Book.show(original.end),"ДД.ММ или ДД.ММ.ГГГГ");
-        TextView error=text(l,"",15,RED,true);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Предложение").setView(s)
-                .setPositiveButton("Готово",null).setNegativeButton("Отмена",null).create();
-        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-            Offer o=new Offer();
-            o.kind=kinds[kind.getSelectedItemPosition()];
-            o.bank=bank.getText().toString();
-            o.card=card.getText().toString();
-            o.category=category.getText().toString();
-            o.rate=rate.getText().toString();
-            o.condition=terms.getText().toString();
-            o.start=from.getText().toString();
-            o.end=to.getText().toString();
-            try {
-                o=Book.validated(o);
-                if (!o.end.isEmpty()) o.condition=o.condition.replaceFirst("(?: · )?В [а-яё]+ · уточните год$","");
-            }
-            catch (IllegalArgumentException ex) {
-                error.setText(ex.getMessage());
-                s.post(()->s.fullScroll(View.FOCUS_DOWN));
-                return;
-            }
-            dialog.dismiss();
-            apply.accept(o);
-        });
+        OfferEditor.show(this,state.saved,original,apply);
     }
 
     private void save() {
@@ -654,15 +752,18 @@ public final class MainActivity extends Activity {
         }
         if (incoming.isEmpty()) return;
         ArrayList<Offer> working=new ArrayList<>(state.saved);
-        if (state.editing!=null) working.remove(state.editing);
-        new Merge(working,incoming).advance();
+        if (state.editing!=null && !working.remove(state.editing)) { toast("Список изменился. Откройте предложение ещё раз."); return; }
+        new Merge(working,incoming,state.editing).advance();
     }
 
     private final class Merge {
         final ArrayList<Offer> working;
         final List<Offer> incoming;
         int pos, skipped;
-        Merge(ArrayList<Offer> working,List<Offer> incoming) {
+        final Offer original;
+        final List<Offer> base=new ArrayList<>(state.saved);
+        Merge(ArrayList<Offer> working,List<Offer> incoming,Offer original) {
+            this.original=original;
             this.working=working;
             this.incoming=incoming;
         }
@@ -674,6 +775,7 @@ public final class MainActivity extends Activity {
                 if (!conflicts.isEmpty()) { resolve(next,conflicts,0,new ArrayList<>()); return; }
                 working.add(next);
             }
+            if (!base.equals(state.saved)) { toast("Список изменился. Проверьте предложения ещё раз."); return; }
             commit(working,"Всего сохранено "+working.size()+(skipped>0?" · пропущено "+skipped:""));
         }
         void resolve(Offer next,List<Offer> clashes,int i,List<Offer> replace) {
@@ -686,11 +788,11 @@ public final class MainActivity extends Activity {
             Offer previous=clashes.get(i);
             String prompt="Уже есть\n"+Book.describe(previous)+"\n\nНовое\n"+Book.describe(next)
                     +"\n\nПроверьте карту и условия. Замена удалит прежнюю запись целиком.";
-            new AlertDialog.Builder(MainActivity.this).setTitle("Предложения пересекаются")
+            new ProtectedDialog(MainActivity.this).setTitle("Предложения пересекаются")
                     .setMessage(prompt)
                     .setPositiveButton("Заменить",(d,w)->{replace.add(previous);resolve(next,clashes,i+1,replace);})
                     .setNegativeButton("Пропустить",(d,w)->{
-                        if (state.editing!=null) working.add(state.editing);
+                        if (original!=null) working.add(original);
                         skipped++;
                         advance();
                     })
@@ -717,7 +819,7 @@ public final class MainActivity extends Activity {
 
     private static boolean sameContents(List<Offer> a,List<Offer> b) {
         if (a.size()!=b.size()) return false;
-        for (int i=0;i<a.size();i++) if (!Book.describe(a.get(i)).equals(Book.describe(b.get(i)))) return false;
+        for (int i=0;i<a.size();i++) if (!a.get(i).program.equals(b.get(i).program) || !Book.describe(a.get(i)).equals(Book.describe(b.get(i)))) return false;
         return true;
     }
 
@@ -732,7 +834,7 @@ public final class MainActivity extends Activity {
         draw();
     }
     @Override public void onBackPressed() {
-        if (state.screen==REVIEW) new AlertDialog.Builder(this).setTitle("Отменить изменения?")
+        if (state.screen==REVIEW) new ProtectedDialog(this).setTitle("Отменить изменения?")
                 .setMessage("Черновики не сохранятся.")
                 .setPositiveButton("Отменить изменения",(d,w)->discard())
                 .setNegativeButton("Продолжить проверку",null).show();

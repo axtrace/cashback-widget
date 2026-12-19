@@ -98,7 +98,9 @@ final class Book {
                 || before(a.end,b.start) || before(b.end,a.start)) return Match.DISTINCT;
         if (!key(a.card).equals(key(b.card)))
             return a.card.isEmpty() || b.card.isEmpty() ? Match.CHECK : Match.DISTINCT;
-        if (!a.card.isEmpty() && key(a.condition).equals(key(b.condition))
+        // Без номера карты объединяем только точные повторы из одной распознанной программы.
+        boolean sameProgram=!a.program.isEmpty() && a.program.equals(b.program) && !a.bank.isEmpty();
+        if ((!a.card.isEmpty() || sameProgram) && key(a.condition).equals(key(b.condition))
                 && a.rate.equals(b.rate) && a.start.equals(b.start) && a.end.equals(b.end))
             return Match.IDENTICAL;
         return Match.CHECK;
@@ -141,7 +143,7 @@ final class Book {
     private static int tier(Offer o) {
         if (!"Категория".equals(o.kind) || merchant(o.category)) return 2;
         String label=key(o.category).replaceAll("[.!]+$","");
-        return UNIVERSAL.matcher(label).matches()?0:1;
+        return UNIVERSAL.matcher(label).matches() || label.equals("все покупки на кассе") ? 0 : 1;
     }
     private static int byRate(Offer a,Offer b) {
         return new BigDecimal(b.rate.replace(',','.')).compareTo(new BigDecimal(a.rate.replace(',','.')));

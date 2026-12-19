@@ -8,9 +8,9 @@ android {
         applicationId 'ru.cashback.widget'
         minSdk 26
         targetSdk 35
-        versionCode 5
+        versionCode 7
         testInstrumentationRunner 'ru.cashback.widget.LocalProbe'
-        versionName '1.4'
+        versionName '1.5'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8

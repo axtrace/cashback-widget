@@ -1,13 +1,19 @@
 <resources>
     <style name="KeshaTheme" parent="AppTheme"/>
     <color name="sky">#152B50</color>
-    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:alertDialogTheme">@style/PanelDialog</item>
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowBackground">#F2F6FB</item>
-        <item name="android:colorAccent">#006B57</item>
-        <item name="android:statusBarColor">#F2F6FB</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:navigationBarColor">#142C4B</item>
+        <item name="android:windowBackground">#101B2B</item>
+        <item name="android:colorAccent">#83E4C0</item>
+        <item name="android:statusBarColor">#101B2B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">#101B2B</item>
+    </style>
+    <style name="PanelDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#83E4C0</item>
+        <item name="android:colorBackground">#192B40</item>
+        <item name="android:textColorPrimary">#F4F7FB</item>
     </style>
     <string name="widget_2x2">Кеша 2×2</string>
     <string name="widget_4x2">Кеша 4×2</string>

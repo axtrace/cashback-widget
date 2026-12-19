@@ -84,7 +84,17 @@ final class BankIcon {
         canvas.clipPath(frame);
         Drawable logo=context.getDrawable(resource);
         logo.setFilterBitmap(true);
-        logo.setBounds(6,6,90,90);
+        if (resource==R.drawable.bank_sber) {
+            // Прямоугольный знак на белом фоне вписываем без растяжения.
+            canvas.drawColor(Color.WHITE);
+            int w=logo.getIntrinsicWidth(), h=logo.getIntrinsicHeight();
+            float scale=84f/Math.max(w,h);
+            canvas.translate(48-w*scale/2,48-h*scale/2);
+            canvas.scale(scale,scale);
+            logo.setBounds(0,0,w,h);
+        } else {
+            logo.setBounds(6,6,90,90);
+        }
         logo.draw(canvas);
         canvas.restoreToCount(level);
     }

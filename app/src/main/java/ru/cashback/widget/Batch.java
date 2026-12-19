@@ -28,6 +28,7 @@ final class Batch {
             if (!correctBank && !old.bank.isEmpty() && !Book.key(old.bank).equals(Book.key(bank)))
                 throw new IllegalArgumentException("В группе есть другой банк. Проверьте выбор снимков");
             o.bank=bank;
+            if (!Book.key(old.bank).equals(Book.key(bank))) o.program="";
             if (!card.isEmpty() && !o.card.isEmpty() && !Book.key(o.card).equals(Book.key(card)))
                 throw new IllegalArgumentException("В группе разные карты. Оставьте карту пустой или выберите снимки одной карты");
             if (o.card.isEmpty()) o.card=card;

@@ -3,7 +3,7 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">6dp</item>
-        <item name="android:textColor">#4A627D</item>
+        <item name="android:textColor">#B9C9D9</item>
         <item name="android:textSize">15sp</item>
     </style>
     <style name="UpdateChoice">
@@ -11,7 +11,7 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minHeight">54dp</item>
         <item name="android:switchPadding">12dp</item>
-        <item name="android:textColor">#142C4B</item>
+        <item name="android:textColor">#F4F7FB</item>
         <item name="android:textSize">17sp</item>
     </style>
     <string name="update_title">Обновления</string>

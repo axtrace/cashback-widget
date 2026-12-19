@@ -18,6 +18,7 @@ final class Store {
             for (int i=0; i<array.length(); i++) {
                 JSONObject j = array.getJSONObject(i);
                 Offer o = new Offer();
+                o.program = j.optString("program","");
                 o.kind = j.optString("kind","Категория");
                 o.bank = j.getString("bank");
                 o.card = j.getString("card");
@@ -48,7 +49,7 @@ final class Store {
         JSONArray array = new JSONArray();
         try {
             for (Offer o : items) {
-                array.put(new JSONObject().put("kind",o.kind).put("bank",o.bank).put("card",o.card)
+                array.put(new JSONObject().put("program",o.program).put("kind",o.kind).put("bank",o.bank).put("card",o.card)
                         .put("category",o.category).put("rate",o.rate).put("condition",o.condition)
                         .put("start",o.start).put("end",o.end));
             }
