@@ -1,0 +1,31 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#F3F6F5</item>
+        <item name="android:colorAccent">#006858</item>
+        <item name="android:statusBarColor">#F3F6F5</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#122F32</item>
+    </style>
+    <string name="widget_2x2">Кэшбэк 2×2</string>
+    <string name="widget_4x2">Кэшбэк 4×2</string>
+    <string name="widget_4x3">Кэшбэк 4×3</string>
+    <string name="widget_4x4">Кэшбэк 4×4</string>
+    <string name="description_2x2">Небольшой список с прокруткой</string>
+    <string name="description_4x2">Широкий виджет для двух рядов ячеек</string>
+    <string name="description_4x4">Больше предложений на одном экране</string>
+    <string name="description_4x3">Лучшие проценты по категориям и все предложения по банкам</string>
+    <string name="all">Все</string>
+    <string name="settings">Настройки виджета, фильтры и импорт</string>
+    <string name="more">⋯</string>
+    <string name="empty">Добавить предложения</string>
+    <style name="WidgetDialog" parent="android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowBackground">@drawable/panel</item>
+        <item name="android:colorAccent">#FFE374</item>
+        <item name="android:windowMinWidthMinor">88%</item>
+        <item name="android:windowMinWidthMajor">62%</item>
+    </style>
+    <string name="snapshot">%1$s\n%2$s</string>
+    <string name="checked">%1$s   ✓</string>
+    <string name="bank_icon">Банк</string>
+</resources>

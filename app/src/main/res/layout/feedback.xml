@@ -1,0 +1,29 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fitsSystemWindows="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="18dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/feedback" android:textColor="#123434" android:textSize="28sp"
+            android:textStyle="bold"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="14dp" android:text="@string/feedback_prompt"
+            android:textColor="#123434" android:textSize="17sp"/>
+        <EditText android:id="@+id/message" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:background="@drawable/feedback_field"
+            android:importantForAutofill="no" android:inputType="textMultiLine|textCapSentences|textNoSuggestions"
+            android:imeOptions="flagNoPersonalizedLearning" android:minLines="6" android:maxLines="12"
+            android:maxLength="4000" android:padding="15dp" android:gravity="top|start"
+            android:textSize="16sp" android:hint="@string/feedback_hint" android:textColor="#123434"
+            android:textColorHint="#506969"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="10dp" android:layout_marginBottom="8dp"
+            android:text="@string/feedback_notice" android:textColor="#506969" android:textSize="14sp"/>
+        <Button android:id="@+id/issues" style="@style/FeedbackButton" android:text="@string/feedback_issues"
+            android:backgroundTint="#006857" android:textColor="#FFFFFF"/>
+        <Button android:id="@+id/share" style="@style/FeedbackButton" android:text="@string/feedback_share"/>
+        <Button android:id="@+id/copy" style="@style/FeedbackButton" android:text="@string/feedback_copy"/>
+        <Button android:id="@+id/back" style="@style/FeedbackButton" android:text="@string/feedback_back"
+            android:background="?android:attr/selectableItemBackground"/>
+    </LinearLayout>
+</ScrollView>

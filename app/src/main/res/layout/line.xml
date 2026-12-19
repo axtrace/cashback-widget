@@ -1,0 +1,21 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/row" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <TextView android:id="@+id/heading" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#C5C0C2" android:textSize="12sp" android:paddingTop="4dp" android:paddingBottom="4dp"
+        android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:paddingEnd="10dp" android:maxLines="1"
+            android:ellipsize="end" android:includeFontPadding="false" android:textColor="#F4F1F2"/>
+        <TextView android:id="@+id/rate" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FCFAFB" android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false" android:gravity="end" android:maxLines="1"/>
+        <ImageView android:id="@+id/bank" android:contentDescription="@string/bank_icon" android:layout_width="22dp" android:layout_height="22dp"
+            android:layout_marginStart="7dp" android:scaleType="fitCenter"/>
+    </LinearLayout>
+    <TextView android:id="@+id/detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#CBC5C7" android:paddingTop="2dp" android:includeFontPadding="false"
+        android:ellipsize="end" android:maxLines="2"/>
+</LinearLayout>

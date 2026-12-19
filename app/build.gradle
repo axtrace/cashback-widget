@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'ru.cashback.widget'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'ru.cashback.widget'
+        minSdk 26
+        targetSdk 35
+        versionCode 3
+        testInstrumentationRunner 'ru.cashback.widget.LocalProbe'
+        versionName '1.2'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    packaging { jniLibs { useLegacyPackaging = true } }
+}
+
+dependencies {
+    implementation files('libs/tesseract4android-4.9.0.aar')
+}

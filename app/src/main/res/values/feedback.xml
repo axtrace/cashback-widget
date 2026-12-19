@@ -1,0 +1,32 @@
+<resources>
+    <style name="FeedbackTheme" parent="AppTheme"/>
+    <string name="feedback">Оставить отзыв</string>
+    <string name="feedback_prompt">Что в «Кэшбэке» удобно, а что стоит изменить?</string>
+    <string name="feedback_hint">Напишите отзыв</string>
+    <string name="feedback_notice">Не указывайте личные данные и реквизиты карт. Приложение не прикрепляет скриншоты и сведения о предложениях.</string>
+    <string name="feedback_issues">Открыть GitHub Issues</string>
+    <string name="feedback_public">GitHub получит текст при открытии формы. После подтверждения на сайте отзыв станет публичным.</string>
+    <string name="feedback_long">Текст слишком длинный для ссылки. Скопируйте его и вставьте в пустую форму GitHub. После подтверждения на сайте отзыв станет публичным.</string>
+    <string name="feedback_copy_open">Скопировать и открыть</string>
+    <string name="feedback_open">Открыть</string>
+    <string name="feedback_cancel">Отмена</string>
+    <string name="feedback_no_browser">Не удалось открыть GitHub</string>
+    <string name="feedback_share">Поделиться отзывом</string>
+    <string name="feedback_copy">Скопировать текст</string>
+    <string name="feedback_empty">Сначала напишите отзыв</string>
+    <string name="feedback_copied">Отзыв скопирован</string>
+    <string name="feedback_no_copy">Не удалось скопировать. Выделите текст вручную.</string>
+    <string name="feedback_no_share">Меню отправки недоступно. Скопируйте текст.</string>
+    <string name="feedback_back">Назад</string>
+    <style name="FeedbackButton" parent="android:style/Widget.Material.Button">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:background">@drawable/feedback_button</item>
+        <item name="android:textColor">#006857</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+</resources>
