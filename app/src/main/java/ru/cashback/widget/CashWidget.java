@@ -124,7 +124,25 @@ public class CashWidget extends AppWidgetProvider {
         return true;
     }
 
+    static int widgetWidth(Context c,int id) {
+        AppWidgetManager manager=AppWidgetManager.getInstance(c);
+        boolean landscape=c.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        int width=manager.getAppWidgetOptions(id).getInt(landscape?AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH:
+                AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0);
+        return width>0?width:WidgetVariant.defaultWidth(c,manager,id);
+    }
+
     static void update(Context c,int id) {
+        render(c,id,null);
+    }
+
+    interface SearchPreview {
+        void present(Runnable publish,Book.Row first,int emptyMessage);
+    }
+
+    // Во время ввода подготовка RemoteViews идёт вне UI-потока. Публикацию
+    // разрешает активное окно поиска, только если запрос всё ещё актуален.
+    static void render(Context c,int id,SearchPreview preview) {
         SharedPreferences p=Store.prefs(c);
         boolean banks=p.getBoolean("banks"+id,false);
         int size=p.getInt("size"+id,1);
@@ -149,11 +167,7 @@ public class CashWidget extends AppWidgetProvider {
             if (!exists) { filter=""; p.edit().remove("filter"+id).apply(); }
         }
         AppWidgetManager m=AppWidgetManager.getInstance(c);
-        android.os.Bundle options=m.getAppWidgetOptions(id);
-        boolean landscape=c.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-        int width=options.getInt(landscape?AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH:
-                AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0);
-        if (width<=0) width=WidgetVariant.defaultWidth(c,m,id);
+        int width=widgetWidth(c,id);
         boolean narrow=width<210;
         boolean quickPick=width>=210;
         boolean search=width>=129;
@@ -184,21 +198,17 @@ public class CashWidget extends AppWidgetProvider {
             String name=names.get(i);
             tab(c,v,id,name,name.equals(filter));
         }
-        Intent settings=new Intent(c,WidgetMenu.class).putExtra("id",id)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        v.setOnClickPendingIntent(R.id.menu,PendingIntent.getActivity(c,id,settings,
-                PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
+        v.setOnClickPendingIntent(R.id.menu,WidgetSearch.launcher(c,id,SearchPosition.Anchor.MENU));
         PendingIntent choose=PendingIntent.getActivity(c,id,
                 new Intent(c,MainActivity.class).setAction("PICK_CASHBACK")
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
                 PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         v.setViewVisibility(R.id.choose,quickPick?View.VISIBLE:View.GONE);
         v.setOnClickPendingIntent(R.id.choose,choose);
-        PendingIntent find=PendingIntent.getActivity(c,id,WidgetSearch.intent(c,id),
-                PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent find=WidgetSearch.launcher(c,id,SearchPosition.Anchor.SEARCH);
         v.setViewVisibility(R.id.search,search?View.VISIBLE:View.GONE);
         v.setOnClickPendingIntent(R.id.search,find);
-        v.setViewVisibility(R.id.query,query.isEmpty()?View.GONE:View.VISIBLE);
+        v.setViewVisibility(R.id.query,query.isEmpty() || preview!=null?View.GONE:View.VISIBLE);
         v.setTextViewText(R.id.query,c.getString(R.string.query_chip,query));
         v.setContentDescription(R.id.query,c.getString(R.string.clear_query)+", "+query);
         Intent clear=new Intent(c,CashWidget.class).setAction(MODE).putExtra("id",id).putExtra("clearQuery",true);
@@ -207,7 +217,8 @@ public class CashWidget extends AppWidgetProvider {
                 saved.isEmpty()?R.string.empty:R.string.no_active;
         v.setTextViewText(R.id.empty,c.getString(message));
         PendingIntent open=PendingIntent.getActivity(c,id,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
-        v.setOnClickPendingIntent(R.id.empty,failed?open:!query.isEmpty()?find:saved.isEmpty()?choose:open);
+        v.setOnClickPendingIntent(R.id.empty,failed?open:!query.isEmpty()?
+                WidgetSearch.launcher(c,id,SearchPosition.Anchor.EMPTY):saved.isEmpty()?choose:open);
         if (Build.VERSION.SDK_INT>=31 && inline) {
             RemoteViews.RemoteCollectionItems.Builder items=new RemoteViews.RemoteCollectionItems.Builder()
                     .setViewTypeCount(1).setHasStableIds(false);
@@ -224,7 +235,12 @@ public class CashWidget extends AppWidgetProvider {
                 .setData(Uri.parse("cashback://detail/"+id+"/"+banks));
         int mutable=Build.VERSION.SDK_INT>=31 ? PendingIntent.FLAG_MUTABLE : 0;
         v.setPendingIntentTemplate(R.id.list,PendingIntent.getActivity(c,id,browse,mutable|PendingIntent.FLAG_UPDATE_CURRENT));
-        m.updateAppWidget(id,v);
-        if (!inline) m.notifyAppWidgetViewDataChanged(id,R.id.list);
+        if (preview!=null) v.setScrollPosition(R.id.list,0);
+        Runnable publish=()->{
+            m.updateAppWidget(id,v);
+            if (!inline) m.notifyAppWidgetViewDataChanged(id,R.id.list);
+        };
+        if (preview==null) publish.run();
+        else preview.present(publish,rows.isEmpty()?null:rows.get(0),message);
     }
 }

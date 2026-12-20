@@ -5,6 +5,23 @@
         <item>Светлая</item>
         <item>Авто · как на телефоне</item>
     </string-array>
+    <style name="WidgetSearchBar" parent="android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:colorAccent">#72E2AE</item>
+    </style>
+    <style name="WidgetSearchBarLight" parent="WidgetSearchBar">
+        <item name="android:colorAccent">#17654E</item>
+        <item name="android:textColorHighlight">#6072E2AE</item>
+    </style>
+    <string name="search_hint">Категория</string>
+    <string name="close_search">Закрыть ввод и оставить фильтр</string>
+    <string name="search_result">%1$s · %2$s</string>
     <string name="widget_search">Поиск по категориям</string>
     <string name="clear_query">Сбросить поиск</string>
     <string name="query_chip">✕　%1$s</string>

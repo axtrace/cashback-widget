@@ -49,7 +49,11 @@ public final class WidgetMenu extends Activity {
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(dp(16),dp(8),dp(16),dp(14));
         scroll.addView(l);
-        choice(l,getString(R.string.widget_search),false,()->startActivity(WidgetSearch.intent(this,id)));
+        choice(l,getString(R.string.widget_search),false,()->{
+            Intent search=WidgetSearch.intent(this,id,SearchPosition.Anchor.MENU);
+            search.setSourceBounds(getIntent().getSourceBounds());
+            startActivity(search);
+        });
         label(l,"Масштаб");
         String[] scales={"Компактный","Обычный","Крупный"};
         for (int i=0;i<scales.length;i++) {
