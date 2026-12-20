@@ -1,0 +1,21 @@
+<resources>
+    <string name="widget_theme">Тема виджета</string>
+    <string-array name="widget_themes">
+        <item>Тёмная</item>
+        <item>Светлая</item>
+        <item>Авто · как на телефоне</item>
+    </string-array>
+    <string name="widget_search">Поиск по категориям</string>
+    <string name="clear_query">Сбросить поиск</string>
+    <string name="query_chip">✕　%1$s</string>
+    <string name="no_match">Ничего не найдено</string>
+    <string name="no_active">Нет действующих предложений</string>
+    <string name="read_error">Не удалось прочитать предложения</string>
+    <!-- Новый layoutId при переходе из ручного режима сбрасывает применённые хостом цвета. -->
+    <item type="layout" name="widget_auto">@layout/widget</item>
+    <item type="layout" name="tab_auto">@layout/tab</item>
+    <item type="layout" name="line_auto">@layout/line</item>
+    <!-- Новый список вместо старого адаптера при смене способа доставки строк. -->
+    <item type="layout" name="widget_service">@layout/widget</item>
+    <item type="layout" name="widget_service_auto">@layout/widget</item>
+</resources>

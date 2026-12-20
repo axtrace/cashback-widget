@@ -242,8 +242,13 @@ final class Book {
     }
 
     static List<Row> rows(List<Offer> saved,boolean banks,LocalDate date,String selected,Order order) {
+        return rows(saved,banks,date,selected,order,"");
+    }
+
+    static List<Row> rows(List<Offer> saved,boolean banks,LocalDate date,String selected,Order order,String query) {
         List<Offer> filtered=new ArrayList<>();
-        for (Offer o:saved) if (selected.isEmpty() || key(o.bank).equals(key(selected))) filtered.add(o);
+        for (Offer o:saved) if ((selected.isEmpty() || key(o.bank).equals(key(selected)))
+                && (query.isEmpty() || CategoryDictionary.matches(o.category,query))) filtered.add(o);
         List<Row> rows=new ArrayList<>();
         for (Group g:groups(filtered,banks,date,order)) {
             for (int i=0;i<(banks?g.offers.size():1);i++) {

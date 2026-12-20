@@ -13,3 +13,4 @@ java -cp "$classes" ru.cashback.widget.OfferDatesTest
 java -cp "$classes" ru.cashback.widget.CategoryDictionaryTest
 java -cp "$classes" ru.cashback.widget.ImportTest
 java -cp "$classes" ru.cashback.widget.OverlapTest
+java -cp "$classes" ru.cashback.widget.WidgetSearchTest

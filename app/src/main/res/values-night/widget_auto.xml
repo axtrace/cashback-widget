@@ -1,0 +1,10 @@
+<resources>
+    <color name="widget_bg">#172841</color>
+    <color name="widget_control">#C3D5EF</color>
+    <color name="widget_accent">#72E2AE</color>
+    <color name="widget_empty">#DAE5F6</color>
+    <color name="widget_rule">#344963</color>
+    <color name="widget_text">#F5F9FF</color>
+    <color name="widget_heading">#FFCA64</color>
+    <color name="widget_detail">#BCD0E6</color>
+</resources>

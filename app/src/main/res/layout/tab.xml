@@ -3,9 +3,9 @@
     android:gravity="center_horizontal" android:orientation="vertical">
     <TextView android:id="@+id/all" android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:gravity="center" android:textSize="15sp"
-        android:textColor="#F8FBFF" android:text="@string/all"/>
+        android:textColor="@color/widget_text" android:text="@string/all"/>
     <ImageView android:id="@+id/brand" android:layout_width="29dp" android:layout_height="0dp"
         android:layout_weight="1" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
     <TextView android:id="@+id/indicator" android:layout_width="26dp" android:layout_height="2dp"
-        android:background="#72E2AE"/>
+        android:background="@color/widget_accent"/>
 </LinearLayout>

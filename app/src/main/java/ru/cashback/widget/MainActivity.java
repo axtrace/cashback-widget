@@ -64,6 +64,7 @@ public final class MainActivity extends Activity {
                     .setPositiveButton("Закрыть",(d,w)->finish()).show();
             return;
         }
+        CashWidget.restoreOnLaunch(this);
         draw();
         if (bundle==null) {
             Intent launch=getIntent();
@@ -294,6 +295,8 @@ public final class MainActivity extends Activity {
     private void settings() {
         List<String> names=new ArrayList<>();
         List<Runnable> actions=new ArrayList<>();
+        names.add(getString(R.string.widget_theme));
+        actions.add(()->WidgetTheme.settings(this));
         names.add(UpdateActivity.label(this));
         actions.add(()->startActivity(new Intent(this,UpdateActivity.class)));
         names.add("Словарь категорий");
@@ -353,7 +356,8 @@ public final class MainActivity extends Activity {
                 if (!Book.visible(o.condition).isEmpty()) text(item,Book.visible(o.condition),14,INK,true);
                 String period=Book.compactPeriod(o,today);
                 if (!period.isEmpty()) text(item,period,13,MUTED,false);
-                interactive(item,o);
+                // У одной ставки двигается и заголовок. В группе корзина относится только к одной карте.
+                interactive(g.offers.size()==1 ? panel : item,o);
             }
         }
         if (count==0) {

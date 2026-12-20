@@ -1,19 +1,27 @@
 package ru.cashback.widget;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
+import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.Toast;
 
 import java.time.LocalDate;
@@ -134,59 +142,167 @@ final class OfferActions {
         show(dialog, true);
     }
 
-    /** Обычное нажатие обрабатывает сама строка, вертикальный жест остаётся у ScrollView. */
-    static void swipe(View view, Runnable askDelete) {
-        int slop = ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
-        float minimum = 64 * view.getResources().getDisplayMetrics().density;
-        view.setOnTouchListener(new View.OnTouchListener() {
-            private float x, y;
-            private boolean dragging, ignored;
+    static void swipe(View card, Runnable askDelete) {
+        ViewGroup parent = (ViewGroup) card.getParent();
+        int index = parent.indexOfChild(card);
+        ViewGroup.LayoutParams params = card.getLayoutParams();
+        parent.removeViewAt(index);
+        parent.addView(new SwipeRow(card, askDelete), index, params);
+    }
 
-            private void cancelTap(View v, MotionEvent e) {
-                MotionEvent cancel = MotionEvent.obtain(e);
-                cancel.setAction(MotionEvent.ACTION_CANCEL);
-                v.onTouchEvent(cancel);
-                cancel.recycle();
+    private static final class SwipeRow extends FrameLayout {
+        private final View card;
+        private final ImageButton delete;
+        private final int actionWidth, left, right;
+        private final int slop;
+        private ValueAnimator settling;
+        private float reveal;
+        private float downX, downY, startReveal;
+        private boolean open, dragging, ignoreMovement;
+
+        SwipeRow(View card, Runnable askDelete) {
+            super(card.getContext());
+            this.card = card;
+            left = card.getPaddingLeft();
+            right = card.getPaddingRight();
+            float density = getResources().getDisplayMetrics().density;
+            actionWidth = Math.round(72 * density);
+            slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+            setClipChildren(true);
+
+            delete = new ImageButton(getContext());
+            delete.setImageResource(R.drawable.offer_trash);
+            delete.setScaleType(ImageView.ScaleType.CENTER);
+            delete.setContentDescription("Удалить предложение");
+            GradientDrawable fill = new GradientDrawable();
+            fill.setColor(0xff9e3853);
+            fill.setCornerRadius(10 * density);
+            delete.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44ffffff), fill, null));
+            delete.setOnClickListener(v -> {
+                if (!open || reveal != actionWidth) return;
+                settle(false);
+                askDelete.run();
+            });
+            setDeleteAvailable(false);
+            delete.setVisibility(INVISIBLE);
+
+            addView(delete, new LayoutParams(actionWidth, LayoutParams.MATCH_PARENT, Gravity.END));
+            addView(card, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        }
+
+        private void setDeleteAvailable(boolean available) {
+            delete.setClickable(available);
+            delete.setFocusable(available);
+            delete.setImportantForAccessibility(available
+                    ? IMPORTANT_FOR_ACCESSIBILITY_YES : IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        private int direction() {
+            return getLayoutDirection() == LAYOUT_DIRECTION_RTL ? 1 : -1;
+        }
+
+        private void showReveal(float value) {
+            reveal = Math.max(0, Math.min(actionWidth, value));
+            int direction = direction();
+            card.setTranslationX(direction * reveal);
+            // Оставляем видимыми начало названия и банк, когда справа открыта корзина.
+            int shift = Math.round(reveal);
+            int start = direction < 0 ? left : right;
+            int inset = Math.max(0, shift - start / 2);
+            card.setPadding(left + (direction < 0 ? inset : 0), card.getPaddingTop(),
+                    right + (direction > 0 ? inset : 0), card.getPaddingBottom());
+            delete.setTranslationX(direction * (reveal - actionWidth));
+            delete.setVisibility(reveal > 0 ? VISIBLE : INVISIBLE);
+        }
+
+        private void stopSettling() {
+            if (settling != null) {
+                settling.cancel();
+                settling = null;
             }
+        }
 
-            // На тапе возвращаем false. View.onTouchEvent сам вызовет performClick ровно один раз.
-            @android.annotation.SuppressLint("ClickableViewAccessibility")
-            @Override public boolean onTouch(View v, MotionEvent event) {
-                int action = event.getActionMasked();
-                if (action == MotionEvent.ACTION_DOWN) {
-                    x = event.getX();
-                    y = event.getY();
-                    dragging = ignored = false;
+        private void settle(boolean opened) {
+            stopSettling();
+            open = opened;
+            int target = open ? actionWidth : 0;
+            setDeleteAvailable(open && reveal == target);
+            if (reveal == target) return;
+
+            settling = ValueAnimator.ofFloat(reveal, target);
+            settling.setDuration(140);
+            settling.addUpdateListener(animation -> {
+                showReveal((float) animation.getAnimatedValue());
+                if (open && reveal == target) setDeleteAvailable(true);
+            });
+            settling.start();
+        }
+
+        @Override public boolean onInterceptTouchEvent(MotionEvent event) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = event.getX();
+                    downY = event.getY();
+                    dragging = ignoreMovement = false;
                     return false;
-                }
-                if (action == MotionEvent.ACTION_CANCEL) {
-                    dragging = false;
-                    return false;
-                }
-                if (action == MotionEvent.ACTION_POINTER_DOWN) {
-                    ignored = true;
-                    cancelTap(v, event);
-                }
-                if (ignored) return true;
-                float dx = Math.abs(event.getX() - x), dy = Math.abs(event.getY() - y);
-                if (!dragging && Math.max(dx, dy) > slop) {
-                    cancelTap(v, event);
-                    if (dx <= 2 * dy) {
-                        ignored = true;
-                        return true;
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    ignoreMovement = true;
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (ignoreMovement) return false;
+                    float dx = event.getX() - downX;
+                    float dy = Math.abs(event.getY() - downY);
+                    if (Math.abs(dx) <= 1.5f * dy) {
+                        if (dy > slop) ignoreMovement = true;
+                        return false;
                     }
+                    if (Math.abs(dx) <= slop) return false;
+                    stopSettling();
                     dragging = true;
-                    if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
-                }
-                if (!dragging) return false;
-                if (action == MotionEvent.ACTION_UP) {
-                    dragging = false;
-                    if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(false);
-                    if (dx > dy * 2 && dx >= Math.max(minimum, v.getWidth() * .25f))
-                        askDelete.run();
-                }
-                return true;
+                    startReveal = reveal;
+                    setDeleteAvailable(false);
+                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                    showReveal(startReveal + direction() * dx);
+                    return true;
+                default:
+                    return false;
             }
-        });
+        }
+
+        // Карточка и кнопка сами обрабатывают нажатия. Здесь остаётся только перехваченный жест.
+        @android.annotation.SuppressLint("ClickableViewAccessibility")
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    ignoreMovement = true;
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (dragging && !ignoreMovement)
+                        showReveal(startReveal + direction() * (event.getX() - downX));
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (dragging) {
+                        boolean completed = event.getActionMasked() == MotionEvent.ACTION_UP && !ignoreMovement;
+                        if (completed) {
+                            showReveal(startReveal + direction() * (event.getX() - downX));
+                            settle(reveal >= actionWidth * (open ? .4f : .6f));
+                        } else settle(open);
+                        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+                    }
+                    dragging = false;
+                    break;
+                default:
+                    break;
+            }
+            return true;
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            stopSettling();
+            showReveal(open ? actionWidth : 0);
+            setDeleteAvailable(open);
+            super.onDetachedFromWindow();
+        }
     }
 }
