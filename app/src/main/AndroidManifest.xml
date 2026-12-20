@@ -23,8 +23,6 @@
             android:exported="true"/>
         <provider android:name=".UpdateProvider" android:authorities="${applicationId}.updates"
             android:exported="false" android:grantUriPermissions="true"/>
-        <activity android:name=".WidgetSearch" android:theme="@style/WidgetSearchBar" android:noHistory="true" android:exported="false"
-            android:taskAffinity="" android:excludeFromRecents="true" android:windowSoftInputMode="stateAlwaysVisible|adjustResize"/>
         <activity android:name=".WidgetMenu" android:theme="@style/WidgetDialog" android:exported="false"
             android:taskAffinity="" android:excludeFromRecents="true" android:noHistory="true"/>
         <activity android:name=".FeedbackActivity" android:theme="@style/FeedbackTheme"

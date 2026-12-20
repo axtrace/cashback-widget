@@ -58,7 +58,8 @@ public final class LocalProbe extends Instrumentation {
         }
         if (!placed.equals(new HashSet<>(CashWidget.ids(c))))
             throw new AssertionError("Пропущен размещённый виджет");
-        if (CashWidget.capacity(110)!=0 || CashWidget.capacity(146)!=1 || CashWidget.capacity(292)!=4)
+        if (CashWidget.capacity(110)!=0 || CashWidget.capacity(146)!=1
+                || CashWidget.capacity(250)!=3 || CashWidget.capacity(292)!=4)
             throw new AssertionError("Число вкладок для узких и широких размеров");
     }
 

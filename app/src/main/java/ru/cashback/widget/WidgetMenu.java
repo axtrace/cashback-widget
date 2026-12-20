@@ -9,6 +9,7 @@ import android.widget.*;
 import java.util.*;
 
 public final class WidgetMenu extends Activity {
+    static final String BANK_PICKER="ru.cashback.widget.BANK_PICKER";
     private int id;
     private SharedPreferences prefs;
     private int dp(int d) {return Math.round(d*getResources().getDisplayMetrics().density);}
@@ -38,6 +39,15 @@ public final class WidgetMenu extends Activity {
         parent.addView(item,new LinearLayout.LayoutParams(-1,-2));
     }
 
+    private void bankChoices(LinearLayout l) {
+        label(l,"Фильтр по банку");
+        String selected=prefs.getString("filter"+id,"");
+        List<String> names=CashWidget.banks(this);
+        names.add(0,"");
+        for (String name:names) choice(l,name.isEmpty()?"Все":name,name.equals(selected),
+                ()->prefs.edit().putString("filter"+id,name).apply());
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         setFinishOnTouchOutside(true);
@@ -49,11 +59,13 @@ public final class WidgetMenu extends Activity {
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(dp(16),dp(8),dp(16),dp(14));
         scroll.addView(l);
-        choice(l,getString(R.string.widget_search),false,()->{
-            Intent search=WidgetSearch.intent(this,id,SearchPosition.Anchor.MENU);
-            search.setSourceBounds(getIntent().getSourceBounds());
-            startActivity(search);
-        });
+        if (BANK_PICKER.equals(getIntent().getAction())) {
+            bankChoices(l);
+            setContentView(scroll);
+            return;
+        }
+        choice(l,getString(R.string.widget_search),false,()->
+                prefs.edit().putBoolean("typing"+id,true).remove("letters"+id).apply());
         label(l,"Масштаб");
         String[] scales={"Компактный","Обычный","Крупный"};
         for (int i=0;i<scales.length;i++) {
@@ -77,12 +89,7 @@ public final class WidgetMenu extends Activity {
                 .setAction("PICK_CASHBACK").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK)));
         choice(l,getString(R.string.feedback),false,()->startActivity(new Intent(this,FeedbackActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
-        label(l,"Фильтр по банку");
-        String selected=prefs.getString("filter"+id,"");
-        List<String> names=CashWidget.banks(this);
-        names.add(0,"");
-        for (String name:names) choice(l,name.isEmpty()?"Все":name,name.equals(selected),
-                ()->prefs.edit().putString("filter"+id,name).apply());
+        bankChoices(l);
         setContentView(scroll);
     }
 }

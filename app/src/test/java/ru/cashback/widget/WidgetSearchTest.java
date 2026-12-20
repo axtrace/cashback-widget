@@ -18,22 +18,16 @@ public final class WidgetSearchTest {
         return o;
     }
 
-    private static void positions() {
-        // Шапка занимает x=30…330, кнопки идут справа налево: ⋯, +, поиск.
-        SearchPosition search=SearchPosition.place(1,360,760,300,SearchPosition.Anchor.SEARCH,202,94,38,46);
-        SearchPosition menu=SearchPosition.place(1,360,760,300,SearchPosition.Anchor.MENU,278,94,38,46);
-        check(search.left==30 && search.top==93 && search.width==300 && !search.preview);
-        check(menu.left==search.left && menu.top==search.top);
-        SearchPosition widget=SearchPosition.place(1,360,760,285,SearchPosition.Anchor.SEARCH,30,90,300,190);
-        check(widget.left==30 && widget.top==90 && widget.width==300);
-        SearchPosition empty=SearchPosition.place(1,360,760,300,SearchPosition.Anchor.EMPTY,44,176,272,104);
-        check(empty.left==30 && empty.top==90 && !empty.preview);
-        SearchPosition aboveIme=SearchPosition.place(2,720,640,300,SearchPosition.Anchor.MENU,556,990,76,92);
-        check(aboveIme.preview && aboveIme.top+164<=640 && aboveIme.left==60);
-        SearchPosition small=SearchPosition.place(1,360,440,140,SearchPosition.Anchor.MENU,311,0,38,46);
-        check(small.left+small.width<=360 && small.width>=220 && small.top==0);
-        SearchPosition fallback=SearchPosition.place(1,200,440,350,SearchPosition.Anchor.SEARCH,0,0,0,0);
-        check(fallback.left>=0 && fallback.width+fallback.left<=200 && fallback.top<=10 && fallback.preview);
+    private static void checkKeys(String letters,int count) {
+        List<String> groups=LetterKeys.groups(letters,count);
+        check(groups.size()<=count && String.join("",groups).equals(letters));
+        for (String part:groups) {
+            check(!LetterKeys.label(part).isEmpty());
+            if (part.length()>1) {
+                check(part.length()<letters.length());
+                checkKeys(part,count);
+            }
+        }
     }
 
     public static void main(String[] args) {
@@ -64,7 +58,14 @@ public final class WidgetSearchTest {
         check(Book.rows(longList,false,day,"",Book.Order.GENERAL,"магазин 63").size()==1);
         check(Book.rows(longList,false,day,"",Book.Order.GENERAL,"магазин 631").isEmpty());
         check(Book.rows(longList,false,day,"",Book.Order.GENERAL,"").size()==83);
-        positions();
+        for (String alphabet:LetterKeys.ALPHABETS) {
+            for (int cols=2;cols<=9;cols++) checkKeys(alphabet,cols);
+        }
+        check(LetterKeys.backspace("такси+").equals("такси"));
+        check(LetterKeys.backspace("").isEmpty());
+        check(LetterKeys.append("кошел","ё").equals("кошелё"));
+        String limit=String.join("",Collections.nCopies(64,"а"));
+        check(LetterKeys.append(limit,"б").equals(limit));
         System.out.println("WidgetSearchTest OK, проверок "+checks);
     }
 }

@@ -49,7 +49,10 @@ public class CashWidget extends AppWidgetProvider {
 
     @Override public void onReceive(Context c, Intent i) {
         String action = i.getAction();
-        if (MODE.equals(action)) {
+        if (WidgetKeys.ACTION.equals(action)) {
+            int id=i.getIntExtra("id",-1);
+            if (ids(c).contains(id)) WidgetKeys.press(c,id,i.getStringExtra("key"));
+        } else if (MODE.equals(action)) {
             int id=i.getIntExtra("id",-1);
             for (int current:ids(c)) if (id==current) {
                 String bank=i.getStringExtra("filter");
@@ -76,7 +79,7 @@ public class CashWidget extends AppWidgetProvider {
         schedule(c);
     }
     @Override public void onDeleted(Context c,int[] widgets) {
-        for (int id : widgets) Store.prefs(c).edit().remove("banks"+id).remove("filter"+id).remove("size"+id).remove("order"+id).remove("query"+id).apply();
+        for (int id : widgets) Store.prefs(c).edit().remove("banks"+id).remove("filter"+id).remove("size"+id).remove("order"+id).remove("query"+id).remove("typing"+id).remove("letters"+id).remove("alphabet"+id).apply();
     }
     @Override public void onDisabled(Context c) { schedule(c); }
 
@@ -93,24 +96,33 @@ public class CashWidget extends AppWidgetProvider {
     }
 
     static int capacity(int width) {
-        // Отводим место под поля, меню и вкладку «Все». Остальные банки есть в ⋯.
         int padding=width<210 ? 14 : 28;
-        return Math.max(0,(width-padding-38)/39-1);
+        int controls=76+(width>=210 ? 38 : 0);
+        // Одна ячейка отведена под «Все» или список банков. Остальные — под значки.
+        return Math.max(0,(width-padding-controls)/27-1);
     }
 
-    private static void tab(Context c,RemoteViews parent,int id,String name,boolean active) {
+    private static void tab(Context c,RemoteViews parent,int id,String name,boolean active,boolean picker,boolean tiny) {
         RemoteViews item=new RemoteViews(c.getPackageName(),WidgetTheme.automatic(c)?R.layout.tab_auto:R.layout.tab);
         WidgetTheme.tab(c,item);
         boolean all=name.isEmpty();
         item.setViewVisibility(R.id.all,all?View.VISIBLE:View.GONE);
         item.setViewVisibility(R.id.brand,all?View.GONE:View.VISIBLE);
         if (!all) item.setImageViewBitmap(R.id.brand,BankIcon.of(c,name));
-        item.setContentDescription(R.id.filter,(all?"Все":name)+(active?", выбрано":""));
+        if (picker) {
+            item.setTextViewText(R.id.all,tiny?"▾":"Все▾");
+            item.setTextViewTextSize(R.id.all,android.util.TypedValue.COMPLEX_UNIT_SP,11);
+        }
+        item.setContentDescription(R.id.filter,(picker?"Выбрать банк":all?"Все":name)+(active?(all?", выбрано":", выбрано. Нажмите, чтобы показать все банки"):""));
         item.setViewVisibility(R.id.indicator,active?View.VISIBLE:View.INVISIBLE);
         Intent switcher=new Intent(c,CashWidget.class).setAction(MODE)
                 .setData(Uri.parse("cashback://bank/"+id+"/"+active+"/"+Uri.encode(name)))
                 .putExtra("id",id).putExtra("filter",active?"":name);
-        item.setOnClickPendingIntent(R.id.filter,PendingIntent.getBroadcast(c,0,switcher,PendingIntent.FLAG_IMMUTABLE));
+        PendingIntent tap=picker ? PendingIntent.getActivity(c,id,
+                new Intent(c,WidgetMenu.class).setAction(WidgetMenu.BANK_PICKER).putExtra("id",id),
+                PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT)
+                : PendingIntent.getBroadcast(c,0,switcher,PendingIntent.FLAG_IMMUTABLE);
+        item.setOnClickPendingIntent(R.id.filter,tap);
         parent.addView(R.id.tabs,item);
     }
 
@@ -133,16 +145,6 @@ public class CashWidget extends AppWidgetProvider {
     }
 
     static void update(Context c,int id) {
-        render(c,id,null);
-    }
-
-    interface SearchPreview {
-        void present(Runnable publish,Book.Row first,int emptyMessage);
-    }
-
-    // Во время ввода подготовка RemoteViews идёт вне UI-потока. Публикацию
-    // разрешает активное окно поиска, только если запрос всё ещё актуален.
-    static void render(Context c,int id,SearchPreview preview) {
         SharedPreferences p=Store.prefs(c);
         boolean banks=p.getBoolean("banks"+id,false);
         int size=p.getInt("size"+id,1);
@@ -170,8 +172,11 @@ public class CashWidget extends AppWidgetProvider {
         int width=widgetWidth(c,id);
         boolean narrow=width<210;
         boolean quickPick=width>=210;
-        boolean search=width>=129;
-        int capacity=Math.max(0,capacity(width)-(quickPick?1:0)-(search?1:0));
+        boolean search=true;
+        int capacity=capacity(width);
+        // Когда все банки занимают ровно всю панель, выбранный значок снимает фильтр.
+        boolean onlyBanks=names.size()>1 && names.size()==capacity+1;
+        if (onlyBanks) capacity++;
         if (names.indexOf(filter)>=capacity) {
             names.remove(filter);
             names.add(0,filter);
@@ -192,23 +197,24 @@ public class CashWidget extends AppWidgetProvider {
         int side=Math.round((narrow?7:14)*density);
         v.setViewPadding(R.id.panel,side,Math.round(4*density),side,Math.round(6*density));
         v.removeAllViews(R.id.tabs);
-        // Когда помещается одна вкладка, активный фильтр можно снять нажатием на значок.
-        tab(c,v,id,capacity==0?filter:"",capacity==0 || filter.isEmpty());
+        // Если все банки не помещаются, первая вкладка открывает полный список.
+        if (!onlyBanks) tab(c,v,id,"",filter.isEmpty(),names.size()>capacity,width<117);
         for (int i=0;i<Math.min(capacity,names.size());i++) {
             String name=names.get(i);
-            tab(c,v,id,name,name.equals(filter));
+            tab(c,v,id,name,name.equals(filter),false,false);
         }
-        v.setOnClickPendingIntent(R.id.menu,WidgetSearch.launcher(c,id,SearchPosition.Anchor.MENU));
+        v.setOnClickPendingIntent(R.id.menu,PendingIntent.getActivity(c,id,new Intent(c,WidgetMenu.class).putExtra("id",id),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
         PendingIntent choose=PendingIntent.getActivity(c,id,
                 new Intent(c,MainActivity.class).setAction("PICK_CASHBACK")
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
                 PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         v.setViewVisibility(R.id.choose,quickPick?View.VISIBLE:View.GONE);
         v.setOnClickPendingIntent(R.id.choose,choose);
-        PendingIntent find=WidgetSearch.launcher(c,id,SearchPosition.Anchor.SEARCH);
+        PendingIntent find=WidgetKeys.button(c,id,"open");
         v.setViewVisibility(R.id.search,search?View.VISIBLE:View.GONE);
         v.setOnClickPendingIntent(R.id.search,find);
-        v.setViewVisibility(R.id.query,query.isEmpty() || preview!=null?View.GONE:View.VISIBLE);
+        boolean typing=WidgetKeys.render(c,v,id,width);
+        v.setViewVisibility(R.id.query,query.isEmpty() || typing?View.GONE:View.VISIBLE);
         v.setTextViewText(R.id.query,c.getString(R.string.query_chip,query));
         v.setContentDescription(R.id.query,c.getString(R.string.clear_query)+", "+query);
         Intent clear=new Intent(c,CashWidget.class).setAction(MODE).putExtra("id",id).putExtra("clearQuery",true);
@@ -218,7 +224,7 @@ public class CashWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.empty,c.getString(message));
         PendingIntent open=PendingIntent.getActivity(c,id,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
         v.setOnClickPendingIntent(R.id.empty,failed?open:!query.isEmpty()?
-                WidgetSearch.launcher(c,id,SearchPosition.Anchor.EMPTY):saved.isEmpty()?choose:open);
+                find:saved.isEmpty()?choose:open);
         if (Build.VERSION.SDK_INT>=31 && inline) {
             RemoteViews.RemoteCollectionItems.Builder items=new RemoteViews.RemoteCollectionItems.Builder()
                     .setViewTypeCount(1).setHasStableIds(false);
@@ -235,12 +241,8 @@ public class CashWidget extends AppWidgetProvider {
                 .setData(Uri.parse("cashback://detail/"+id+"/"+banks));
         int mutable=Build.VERSION.SDK_INT>=31 ? PendingIntent.FLAG_MUTABLE : 0;
         v.setPendingIntentTemplate(R.id.list,PendingIntent.getActivity(c,id,browse,mutable|PendingIntent.FLAG_UPDATE_CURRENT));
-        if (preview!=null) v.setScrollPosition(R.id.list,0);
-        Runnable publish=()->{
-            m.updateAppWidget(id,v);
-            if (!inline) m.notifyAppWidgetViewDataChanged(id,R.id.list);
-        };
-        if (preview==null) publish.run();
-        else preview.present(publish,rows.isEmpty()?null:rows.get(0),message);
+        if (typing) v.setScrollPosition(R.id.list,0);
+        m.updateAppWidget(id,v);
+        if (!inline) m.notifyAppWidgetViewDataChanged(id,R.id.list);
     }
 }
