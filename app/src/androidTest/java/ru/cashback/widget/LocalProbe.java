@@ -188,6 +188,7 @@ public final class LocalProbe extends Instrumentation {
                 finish(-1,result);
                 return;
             }
+            result.putString("ocrDraft",OcrDraftProbe.verify(this));
             verifySharing();
             result.putString("dictionary","off, consent, isolated clip, empty GitHub URL, rejection, revocation OK");
             result.putString("editor",OfferEditorProbe.verify());
@@ -199,11 +200,16 @@ public final class LocalProbe extends Instrumentation {
             verify(reader,"B","Восток","Мир 4567","Супермаркеты 10|Кино 4|АЗС 6 только онлайн");
             verify(reader,"C","Север","Мир 1234","Супермаркеты 5|Аптеки 9|Кафе 2");
             result.putString("result","OCR OK, 9/9");
+
+            LayoutProbe.verify(reader);
+            result.putString("layouts","15/15, 60 строк, условия, банк, ставки и предупреждения");
             ColumnsProbe.verify(reader);
             result.putString("columns","Light and dark rates, service rows OK");
             verifyWidgets();
             result.putString("widgets","4/4");
             verifyFeedback();
+            OfferEditorProbe.clickFive(this);
+            result.putString("rateButton","5%: click and confirm OK");
             if (export) Previews.export(getTargetContext());
             result.putString("feedback","text/plain, GitHub draft URI, long text fallback, Telegram URI OK");
             finish(-1,result);

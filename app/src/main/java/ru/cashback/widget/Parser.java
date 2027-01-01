@@ -18,36 +18,41 @@ public final class Parser {
         return Pattern.compile(s, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     }
 
+    // На JDK 21 стандартная граница слова без Unicode-флага пропускает кириллицу.
+    // Явные границы одинаково работают на Android и в настольных тестах.
+    private static final String WORD_START = "(?<![\\p{L}\\p{M}\\p{N}_])";
+    private static final String WORD_END = "(?![\\p{L}\\p{M}\\p{N}_])";
+
     private static final Pattern RATE = re("(?<![\\d.,+−–—/\\-])(до |от )?(\\d{1,3}(?:[.,]\\d{1,3})?) *%");
-    private static final Pattern SERVICE = re("^(?:получить|активировать|условия|копится до|акция до|"
-            + "подробнее|подключить|платите через|возврат баллов)\\b.*");
+    private static final Pattern SERVICE = re("^(?:скидка|получить|активировать|условия|копится до|акция до|"
+            + "подробнее|подключить|платите через|возврат баллов)" + WORD_END + ".*");
     private static final Pattern BANK = re("^(?:банк *[:—-]? +.{1,55}|банк: *.{1,55}|"
             + "[\\p{L} .-]{1,40}банк|сбер|втб|тинькофф|райффайзен|альфа|озон банк|мтс банк)$");
-    private static final Pattern CARD = re("^(?:карта\\b *[:—-]? *(.{1,60})"
-            + "|((?:дебетовая|кредитная) карта\\b.{0,60}|.{0,35}[•*·]{1,6} *\\d{4}))$");
+    private static final Pattern CARD = re("^(?:карта" + WORD_END + " *[:—-]? *(.{1,60})"
+            + "|((?:дебетовая|кредитная) карта" + WORD_END + ".{0,60}|.{0,35}[•*·]{1,6} *\\d{4}))$");
     private static final Pattern HEADER = re("^(?:мой |ваш |повышенный |выбранные |любимые )?"
-            + "(?:к[эе]шб[эе]к[а]?|категории|выберите|бонусы|подробнее|готово|все категории|выбрано)\\b.*");
-    private static final Pattern TERMS = re("(?:^| +)(?:при |только\\b|не более|лимит|кроме |от \\d|"
+            + "(?:к[эе]шб[эе]к[а]?|категории|выберите|бонусы|подробнее|готово|все категории|выбрано)" + WORD_END + ".*");
+    private static final Pattern TERMS = re("(?:^| +)(?:при |только" + WORD_END + "|не более|лимит|кроме |от \\d|"
             + "действу(?:ет|ют) до|по QR|без подписки|с подпиской|сумма покупки|в месяц|"
-            + "до \\d|по \\d|максимум|с \\d|в приложении|онлайн\\b|за покупки|по карте|по подписке|по выходным|\\()");
+            + "до \\d|по \\d|максимум|с \\d|в приложении|онлайн" + WORD_END + "|за покупки|по карте|по подписке|по выходным|\\()");
     private static final String[] MONTHS = {
         "январ", "феврал", "март", "апрел", "ма", "июн", "июл", "август", "сентябр", "октябр", "ноябр", "декабр"
     };
     private static final String MONTH = "(?:январ[ьяе]|феврал[ьяе]|март[ае]?|апрел[ьяе]|ма[йяе]|июн[ьяе]|июл[ьяе]|"
             + "август[ае]?|сентябр[ьяе]|октябр[ьяе]|ноябр[ьяе]|декабр[ьяе])";
-    private static final String DATE = "(\\d{1,2})(?:[./](\\d{1,2})| ("+MONTH+"))(?:[./ ](\\d{4}))?(?!\\d|[./]\\d| +\\d{2,4}\\b(?! *%))";
+    private static final String DATE = "(\\d{1,2})(?:[./](\\d{1,2})| ("+MONTH+"))(?:[./ ](\\d{4}))?(?!\\d|[./]\\d| +\\d{2,4}" + WORD_END + "(?! *%))";
     private static final Pattern RANGE = re("(?:^| )(?:с +)?(?:(?:" + DATE + ")|(\\d{1,2})) *(?:по|до|[-–—]) *"
             + DATE);
     private static final Pattern UNTIL = re("(?:^| )(до|по|с|срок действия:?|действует до|действуют до|действует по|действуют по) +"
             + DATE);
     private static final Pattern PERIOD = re("^(?:(?:категории|к[эе]шб[эе]к|категории к[эе]шб[эе]ка|выгода|повышенный к[эе]шб[эе]к) )?"
             + "(?:на |за |в )?(" + MONTH + ")(?: (\\d{4}))?(?: г\\.?)?$");
-    private static final Pattern MONTH_IN_HEADER = re("\\b(?:категории|к[эе]шб[эе]к[а]?|выгода|свои *плюсы)"
+    private static final Pattern MONTH_IN_HEADER = re(WORD_START + "(?:категории|к[эе]шб[эе]к[а]?|выгода|свои *плюсы)"
             + " +(?:в|на|за) +("+MONTH+")(?: +(\\d{4}))?(?= |$|[.,!])");
     private static final Pattern LEGACY = re("(?:^| · )(В "+MONTH+") · уточните год$");
 
     static String sharedCards(String text) {
-        if (re("\\bпо\\s+картам[ :\\s]+(?:black|бл[эе]к)\\s+и\\s+(?:платинум|platinum)\\b").matcher(text).find()) return "Black и Платинум";
+        if (re(WORD_START + "по\\s+картам[ :\\s]+(?:black|бл[эе]к)\\s+и\\s+(?:платинум|platinum)" + WORD_END).matcher(text).find()) return "Black и Платинум";
         Matcher m=re("(?:к[эе]шб[эе]к +)?по +картам[ :]+([a-zа-яё0-9 -]{2,36} +и +[a-zа-яё0-9 -]{2,36})(?= *[\\n\\r]|$)").matcher(text);
         if (!m.find()) return "";
         String names=m.group(1).trim().replaceAll(" +"," ");
@@ -79,6 +84,32 @@ public final class Parser {
             found=name;
         }
         return found;
+    }
+
+    // Проставляем общий банк только по отдельному заголовку до первой ставки.
+    // Два разных заголовка требуют последовательного разбора текста по секциям.
+    static String columnBank(String text) {
+        String found="";
+        boolean started=false;
+        for (String line:text.split("[\\r\\n\\f]+")) {
+            String label=line.trim().replaceAll("[\\p{Zs}\\t]+"," ");
+            if (BANK.matcher(label).matches()) {
+                String bank=re("^банк *: *").matcher(label).replaceFirst("");
+                if (!found.isEmpty() && !Book.key(found).equals(Book.key(bank))) return null;
+                if (started && found.isEmpty()) return null;
+                found=bank;
+            } else if (NUMBER.matcher(label).find() && !label.matches("^\\d{1,2}:\\d{2}.*")) started=true;
+        }
+        return found;
+    }
+
+    static boolean continuation(String line) {
+        return line.matches("[а-яё][а-яё -]+|(?:в|на|для|и|с|по) [\\p{L}][\\p{L} -]*")
+                && !service(line) && !TERMS.matcher(line).lookingAt() && !PERIOD.matcher(line).matches();
+    }
+
+    static boolean truncated(String text) {
+        return text.contains("...") || text.contains("…");
     }
 
     static boolean service(String label) {
@@ -158,14 +189,14 @@ public final class Parser {
                 if (start.isAfter(end)) return line;
                 o.start = start.toString();
                 o.end = end.toString();
-                return clean(m.replaceFirst(" "));
+                return m.replaceFirst(" ").trim();
             }
             m = UNTIL.matcher(line);
             if (m.find()) {
                 LocalDate d = date(m, 2, today);
                 if (m.group(1).equalsIgnoreCase("с")) o.start = d.toString();
                 else o.end = d.toString();
-                return clean(m.replaceFirst(" "));
+                return m.replaceFirst(" ").trim();
             }
         } catch (DateTimeException ignored) {
             // Неверную дату оставляем в исходном виде для ручной проверки.
@@ -181,8 +212,19 @@ public final class Parser {
         if (!terms.isEmpty()) o.condition = o.condition.isEmpty() ? terms : o.condition + " · " + terms;
     }
 
+    // Значок возле ставки иногда читается как отдельная буква «о» или ноль.
+    // Это не название, даже если на другой стороне процента ничего нет.
+    static boolean decoration(String s) {
+        return s.matches("[оОoO0][сСcC][)>]") || s.matches("[оОoO0©®○●◯?()<>|=•.\\[\\] ]+");
+    }
+
+    private static String labelText(String s) {
+        return clean(s.replaceFirst("^(?:[оОoO0©®○●◯?()<>|=•.\\[\\]]+ )+", "")
+                .replaceFirst("(?: *[?○●◯]+| +[.]+)$", ""));
+    }
+
     private static boolean category(String s) {
-        return s.length() <= 80 && s.matches(".*\\p{L}.*") && !s.contains("%")
+        return s.length() <= 80 && !decoration(s) && s.matches(".*\\p{L}.*") && !s.contains("%")
                 && !service(s) && !HEADER.matcher(s).matches() && !TERMS.matcher(s).lookingAt();
     }
 
@@ -191,7 +233,61 @@ public final class Parser {
         if (!from.end.isEmpty()) to.end = from.end;
     }
 
+    // Сначала выделяем весь фрагмент со ставкой. Иначе поиск с конца
+    // превращает «0 , 5%» в 5%, а знак минуса пропадает при очистке значков.
+    private static final Pattern NUMBER = re("(?<!\\d)(?:(?:от )?\\d+(?:[.,]\\d+)? до |до |от )?"
+            + "[+−–—/.,\\d\\-][+−–—/.,\\d\\- ]*%");
+    private static final class Reading {
+        String before, after, value="", warning="", limit="";
+        Reading(String body, Matcher token) {
+            before=body.substring(0, token.start()).trim();
+            after=body.substring(token.end()).trim();
+            String number=token.group();
+            // Плюс в конце названия тарифа не относится к следующему числу.
+            if (number.startsWith("+ ") && token.start()>0 && Character.isLetter(body.charAt(token.start()-1))) {
+                before+="+";
+                number=number.substring(1).trim();
+            }
+            if (before.matches(".*[−/\\-]$")) {
+                number=before.substring(before.length()-1)+number;
+                before=before.substring(0,before.length()-1).trim();
+            }
+            if (before.matches(".*\\p{L}.*") && !decoration(before) && number.matches("[–—] +.*"))
+                number=number.substring(1).trim();
+            Matcher exact=RATE.matcher(number);
+            if (exact.matches()) {
+                value=rateValue(exact);
+                if (exact.group(1)!=null) limit=exact.group(1).trim();
+            }
+            if (value.isEmpty()) warning=number;
+            if (after.contains("%")) {
+                // «5% или 7% Аптеки», «Аптеки 5% 7%», «5% Аптеки 7%».
+                Matcher another=NUMBER.matcher(after);
+                if (!another.find()) { before=after=""; return; }
+                String middle=clean(after.substring(0,another.start()));
+                String tail=clean(after.substring(another.end()));
+                if (middle.matches("(?iu)или|либо|и")) middle="";
+                if (tail.contains("%") || !middle.isEmpty() && (!tail.isEmpty() || !before.isEmpty())) {
+                    before=after="";
+                    return;
+                }
+                after=middle.isEmpty()?tail:middle;
+                value="";
+                warning=number+" / "+another.group();
+            }
+            if (!warning.isEmpty()) limit="";
+        }
+    }
+
+    static List<Offer> parseOcr(String text, LocalDate today) {
+        return parse(text,today,true);
+    }
+
     public static List<Offer> parse(String text, LocalDate today) {
+        return parse(text,today,false);
+    }
+
+    private static List<Offer> parse(String text, LocalDate today, boolean review) {
         List<Offer> result = new ArrayList<>();
         if (text == null) return result;
         Offer context = new Offer();
@@ -225,6 +321,7 @@ public final class Parser {
                 previous = null;
                 continue;
             }
+            if (decoration(body) && !body.matches(".*[0-9].*")) continue;
             if (!body.contains("%")) {
                 Matcher card = CARD.matcher(body);
                 if (BANK.matcher(body).matches()) {
@@ -247,7 +344,7 @@ public final class Parser {
                     }
                     pending = "";
                     continue;
-                } else if (RATE.matcher(pending).matches() && category(body)) {
+                } else if (NUMBER.matcher(pending).matches() && category(body)) {
                     line = pending + " " + line;
                     body = pending + " " + body;
                 } else {
@@ -261,27 +358,34 @@ public final class Parser {
                     continue;
                 }
             }
-            if (RATE.matcher(body).matches() && !pending.isEmpty() && !pending.contains("%")) {
+            if (NUMBER.matcher(body).matches() && !pending.isEmpty() && !pending.contains("%")) {
                 body = dates(pending, local, today) + " " + body;
             }
             pending = "";
             previous = null;
-            Matcher rate = RATE.matcher(body);
-            if (!rate.find() || body.indexOf('%') != body.lastIndexOf('%')) continue;
-            String prefix=body.substring(0,rate.start());
-            if (prefix.matches(".*(?:[+−/]|\\d[.,\\-–—]) *$") || prefix.matches("[\\-–—] *")) continue;
-            String before = clean(body.substring(0, rate.start()));
-            String after = clean(body.substring(rate.end()));
+            Matcher token=NUMBER.matcher(body);
+            if (!token.find()) continue;
+            Reading rate=new Reading(body,token);
+            if (!review && rate.value.isEmpty()) continue;
+            String before=clean(rate.before);
+            String after=clean(rate.after);
+            // Отделяем ошибочно прочитанный значок до выбора стороны ставки.
+            // Содержательное название слева сохраняет приоритет над условиями справа.
+            if (decoration(before) || (before.length()==1 && !after.isEmpty()
+                    && CategoryDictionary.recognizesOcr(labelText(after)))) before="";
+            if (decoration(after)) after="";
+            if (before.isEmpty()) after=labelText(after);
+            else before=labelText(before);
             if (service(before) || service(after)) continue;
             if (before.isEmpty() && after.isEmpty()) {
-                if (line.equals(body)) pending = body;
+                if (line.equals(body) && (!rate.value.isEmpty() || review && NUMBER.matcher(body).matches())) pending = token.group().trim();
                 continue;
             }
             Offer draft = context.copy();
             assignDates(draft, local);
-            draft.rate = rateValue(rate);
-            if (draft.rate.isEmpty()) continue;
-            if (rate.group(1) != null) append(draft, rate.group(1) + draft.rate + "%");
+            draft.rate = rate.value;
+            draft.rateWarning = rate.warning;
+            if (!rate.limit.isEmpty()) append(draft, rate.limit + (rate.value.isEmpty()?"":" "+rate.value+"%"));
             String label = before.isEmpty() ? re("^на +").matcher(after).replaceFirst("") : before;
             Matcher terms = TERMS.matcher(label);
             if (terms.find()) {
@@ -289,7 +393,8 @@ public final class Parser {
                 label = clean(label.substring(0, terms.start()));
             }
             if (!before.isEmpty()) append(draft, after);
-            if (!category(label)) continue;
+            label=labelText(label);
+            if (truncated(label) || !category(label) || label.length()<2 || BANK.matcher(label).matches() || CARD.matcher(label).matches()) continue;
             draft.category = label;
             if (Book.merchant(label)) draft.kind="Партнёр";
             result.add(draft);

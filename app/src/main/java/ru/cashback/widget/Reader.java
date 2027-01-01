@@ -36,12 +36,11 @@ final class Reader implements AutoCloseable {
         private Page(String text,String error) {
             this.text = text==null?"":text;
             this.error = error;
-            drafts = Parser.parse(this.text,LocalDate.now());
+            drafts = Parser.parseOcr(this.text,LocalDate.now());
             normalize(); 
         }
         private void normalize() {
-            for (Offer o:drafts)
-                if ("Категория".equals(o.kind)) o.category=CategoryDictionary.normalize(o.category);
+            for (Offer o:drafts) CategoryDictionary.normalizeOcr(o);
         }
         static Page failed(String error) { return new Page("",error); }
     }
@@ -103,9 +102,10 @@ final class Reader implements AutoCloseable {
             Page page = new Page(tess.getUTF8Text());
             List<Offer> columns = new Columns(tess,image,page.text,this::latin).parse();
             if (!columns.isEmpty()) {
+                for (Offer o:columns) CategoryDictionary.normalizeOcr(o);
+                List<Offer> merged=OcrMerge.combine(page.drafts,columns);
                 page.drafts.clear();
-                page.drafts.addAll(columns);
-                page.normalize();
+                page.drafts.addAll(merged);
                 return page;
             }
             if (page.drafts.isEmpty()) {

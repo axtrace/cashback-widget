@@ -14,7 +14,7 @@ final class Columns {
 
     private final String lower;
     private final boolean pay, light;
-    private final String cards;
+    private final String cards, bank;
     private final Offer period;
     Columns(TessBaseAPI tess,Bitmap b,String text,java.util.function.Supplier<TessBaseAPI> latin) {
         this.latin=latin;
@@ -28,6 +28,7 @@ final class Columns {
         for(int i=0;i<100;i++) if(channel(i*w/100,(i*37%100)*h/100,8)>185) bright++;
         light=bright>55;
         cards=Parser.columnCard(text);
+        bank=Parser.columnBank(text);
         boolean heading=Parser.payHeader(lower);
         if (!heading && h>w && w>=250 && cards!=null && !Parser.blackPlatinum(cards))
             heading=Parser.payHeader(crop(.22,.79,x(.105),x(.26),8,110,7));
@@ -80,7 +81,7 @@ final class Columns {
             values[j*width+i]=Color.rgb(v,v,v);
         }
         Bitmap b=Bitmap.createBitmap(values,width,height,Bitmap.Config.ARGB_8888);
-        if (light && left>.72) {
+        if (left>.72) {
             int pad=Math.max(3,x(.014));
             Bitmap framed=Bitmap.createBitmap(width+2*pad,height,Bitmap.Config.ARGB_8888);
             Canvas canvas=new Canvas(framed);
@@ -104,32 +105,38 @@ final class Columns {
         }
     }
 
-    private String percent(int cy) {
+    private boolean percent(int cy,Offer draft) {
         double start=.85;
-        if(light) {
-            // Отделяем круглую метку от числа по вертикальному зазору.
-            int first=-1;
-            for (int i=x(.74);i<x(.88);i++) {
-                boolean colored=false;
-                for(int y=Math.max(0,cy-x(.02));y<=Math.min(h-1,cy+x(.02));y++)
-                    if(channel(i,y,8)<180) {colored=true;break;}
-                if (colored && first<0) first=i;
-                if (!colored && first>=0) {
-                    if (i-first>=x(.034) && i-first<=x(.052)) {
-                        start=(i+x(.006)+.5)/(double)w;
-                        break;
-                    }
-                    first=-1;
+        // Отделяем круглую метку от числа по вертикальному зазору.
+        int first=-1;
+        for (int i=x(.74);i<x(.88);i++) {
+            boolean colored=false;
+            for(int y=Math.max(0,cy-x(.02));y<=Math.min(h-1,cy+x(.02));y++)
+                if(light ? channel(i,y,8)<180 : violet(i,y)) {colored=true;break;}
+            if (colored && first<0) first=i;
+            if (!colored && first>=0) {
+                if (i-first>=x(.034) && i-first<=x(.052)) {
+                    start=(i+x(.006)+.5)/(double)w;
+                    break;
                 }
+                first=-1;
             }
         }
         for (int shift:light?new int[]{8,16}:new int[]{0,8,16}) {
             String s=crop(start,light?.961:.953,cy-x(light?.031:.036),cy+x(light?.031:.036),shift,light?135:160,7);
             String value=Parser.columnRate(s);
-            if (!value.isEmpty()) return value;
-            if (s.indexOf('%')!=s.lastIndexOf('%')) return "";
+            if (!value.isEmpty()) {
+                draft.rate=value;
+                return true;
+            }
+            // Не подменяем разорванные числа и несколько ставок другим чтением.
+            if (s.matches("[\\d+−–—/.,%\\s\\-]*\\d[\\d+−–—/.,%\\s\\-]*%")) {
+                draft.rateWarning=s;
+                return true;
+            }
+            if (s.indexOf('%')!=s.lastIndexOf('%')) return false;
         }
-        return "";
+        return false;
     }
 
     private String card() {
@@ -169,14 +176,14 @@ final class Columns {
     // Tesseract иногда склеивает прописные слова. Проверяем каждую половину
     // отдельно и возвращаем пробел только при точном совпадении всех букв.
     private String spaced(String title,int cy,double cut) {
-        if (!light || !title.matches("[А-ЯЁA-Z]{5,}")) return title;
+        if (!title.matches("[А-ЯЁA-Z]{5,}")) return title;
         int previous=-1;
         for (int i=x(.20);i<x(cut);i++) {
             boolean marked=false;
             for(int y=Math.max(0,cy-x(.023));y<Math.min(h,cy+x(.023));y++)
                 if (ink(i,y,8)>90) {marked=true;break;}
             if (!marked) continue;
-            if (previous>0 && i-previous>=x(.017)) {
+            if (previous>0 && i-previous>=x(.016)) {
                 double gap=(i+previous)/(2.0*w);
                 String a=crop(.19,gap,cy-x(.032),cy+x(.032),8,125,7);
                 String b=crop(gap,cut,cy-x(.032),cy+x(.032),8,125,7);
@@ -198,8 +205,8 @@ final class Columns {
             for(int y=band[0];y<=band[1];y++) for(int i=x(.877);i<x(.935);i++)
                 if (violet(i,y)) violet++;
             if (violet<Math.max(8,w*w/9000)) continue;
-            String value=percent(cy);
-            if (value.isEmpty()) continue;
+            Offer o=new Offer();
+            if (!percent(cy,o)) continue;
             double cut=arrowStart(cy);
             boolean arrow=cut>0;
             String title=crop(.19,arrow?cut:.765,cy-x(.032),cy+x(.032),8,125,7);
@@ -216,8 +223,17 @@ final class Columns {
                     if (alt.matches("[A-Za-z][A-Za-z0-9 ]+")) title=alt;
                 } finally { tess=original; }
             }
+            // У нижней границы системная панель иногда прерывает поиск стрелки.
+            // Отбрасываем одиночную букву лишь при подтверждении отдельным чтением.
+            if (!arrow && h-cy<x(.07) && title.matches(".+ [a-zA-Zа-яА-Я]")) {
+                String candidate=title.substring(0,title.length()-2);
+                if (Book.merchant(candidate)) {
+                    String narrow=crop(.19,.765,cy-x(.026),cy+x(.021),8,110,7);
+                    if (narrow.startsWith(candidate+" ") || narrow.equals(candidate)) title=candidate;
+                }
+            }
             if (arrow) title=spaced(title,cy,cut);
-            if (title.isEmpty() || !title.matches(".*\\p{L}.*") || Parser.service(title) || title.contains("%")) continue;
+            if (title.length()<2 || Parser.decoration(title) || !title.matches(".*\\p{L}.*") || Parser.service(title) || title.contains("%")) continue;
             if (cy-last>x(.245)) {
                 String heading=Book.key(crop(.04,.94,Math.max(last+x(.045),cy-x(.33)),cy-x(.055),8,110,6));
                 if (heading.contains("такси")) section="Яндекс Такси";
@@ -226,12 +242,10 @@ final class Columns {
                 else section="";
             }
             last=cy;
-            Offer o=new Offer();
             o.bank=pay?"Яндекс Пэй":"";
             o.card=card;
             o.program="Свои плюсы";
             o.category=title;
-            o.rate=value;
             if (section.equals("Яндекс Такси")) {
                 o.kind="Сервис"; o.category=section+" · "+title;
             } else if (section.equals("Партнёр") || arrow) o.kind="Партнёр";
@@ -245,25 +259,41 @@ final class Columns {
         return list;
     }
 
+    // Отрезаем отдельную правую кнопку после широкого пробела в строке.
+    private double textEnd(int cy) {
+        int last=-1;
+        for(int i=x(.19);i<x(.865);i++) {
+            boolean printed=false;
+            for(int j=Math.max(0,cy-x(.029));j<Math.min(h,cy+x(.029));j++)
+                if(ink(i,j,8)>85) { printed=true;break; }
+            if (!printed) continue;
+            if (last>x(.30) && i-last>x(.075)) return (last+x(.018))/(double)w;
+            last=i;
+        }
+        return .865;
+    }
+
     private List<Offer> left() {
         List<Offer> list=new ArrayList<>();
         int last=-w;
         for (int[] band:bands(false)) {
             int cy=(band[0]+band[1])/2;
-            String line=crop(.184,.865,cy-x(.032),cy+x(.032),8,110,7);
-            if (line.contains("...") || line.contains("…") || Parser.service(line)) continue;
-            if (cy-last<x(.09) && !line.contains("%") && line.matches("[а-яё][а-яё -]+")) {
+            double end=light?textEnd(cy):.865;
+            String line=crop(.18,end,cy-x(.029),cy+x(.029),8,110,7);
+            if (Parser.truncated(line) || Parser.service(line)) continue;
+            if (cy-last<x(.09) && !line.contains("%") && Parser.continuation(line)) {
                 list.get(list.size()-1).category+=" "+line;
                 continue;
             }
-            if (!line.matches("^\\d{1,3}([.,]\\d{1,3})?\\s*%\\s*.+")) continue;
-            List<Offer> parsed=Parser.parse(line,java.time.LocalDate.now());
+            if (!line.matches("^[+−–—/.,\\d\\- ]+%\\s*.+")) continue;
+            List<Offer> parsed=Parser.parseOcr(line,java.time.LocalDate.now());
             if (parsed.size()!=1) continue;
             Offer o=parsed.get(0);
             if (Book.merchant(o.category)) o.kind="Партнёр";
+            o.bank=bank;
             if (!cards.isEmpty() && !pay) {
                 o.card=cards;
-                if (Parser.blackPlatinum(cards)) o.bank="Т-Банк";
+                if (bank.isEmpty() && Parser.blackPlatinum(cards)) o.bank="Т-Банк";
             }
             if (o.start.isEmpty()) o.start=period.start;
             if (o.end.isEmpty()) o.end=period.end;
@@ -273,10 +303,10 @@ final class Columns {
         return list;
     }
     List<Offer> parse() {
-        if (cards==null || w<250 || h<w || !(pay || lower.contains("категори") || lower.contains("кэшбэк") || lower.contains("кешбэк")))
+        if (cards==null || bank==null || w<250 || h<w || !(pay || lower.contains("категори") || lower.contains("кэшбэк") || lower.contains("кешбэк")))
             return Collections.emptyList();
         if (pay) return right();
-        if(light && (lower.contains("категории в") || !cards.isEmpty())) return left();
+        if(light && (lower.contains("категории в") || !cards.isEmpty() || lower.contains("повышенн"))) return left();
         if (lower.contains("повышенн") || lower.contains("категории в")) {
             int dark=0;
             for (int i=0;i<100;i++) if ((pixels[i*(pixels.length/100)]&255)<100) dark++;

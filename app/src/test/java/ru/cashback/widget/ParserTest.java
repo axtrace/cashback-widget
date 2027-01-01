@@ -15,6 +15,10 @@ public final class ParserTest {
     }
 
     public static void main(String[] args) {
+        eq(true,Parser.continuation("в Городе"));
+        eq(true,Parser.continuation("бытовая техника"));
+        for (String line:new String[]{"получить","в январе","в приложении","только по карте","5% Кино","условия"})
+            eq(false,Parser.continuation(line));
         List<Offer> a = read("Банк: Север\nКарта: Мир •• 1234\nКэшбэк на декабрь 2026\n"
                 + "Супермаркеты — 5 %\n7,50% Аптеки\nТранспорт\n3%\n2,5 %\nКино");
         eq(4, a.size());

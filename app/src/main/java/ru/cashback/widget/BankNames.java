@@ -91,7 +91,10 @@ final class BankNames {
     }
 
     static ArrayAdapter<String> adapter(Context context, List<Offer> saved) {
-        List<String> names = options(context, saved);
+        return adapterForNames(context,options(context,saved));
+    }
+
+    static ArrayAdapter<String> adapterForNames(Context context, List<String> names) {
         return new ArrayAdapter<String>(context, android.R.layout.simple_dropdown_item_1line) {
             private final Filter bankFilter = new Filter() {
                 @Override protected FilterResults performFiltering(CharSequence constraint) {

@@ -117,7 +117,7 @@ final class OfferActions {
         });
     }
 
-    static void delete(Activity activity, List<Offer> selected, boolean all, Runnable confirmed) {
+    static void delete(Activity activity, List<Offer> selected, boolean all, boolean onlyExpired, Runnable confirmed) {
         int count = selected.size();
         if (count == 0) return;
         String title, message;
@@ -128,9 +128,19 @@ final class OfferActions {
             Offer o = selected.get(0);
             title = OfferDates.expired(o, LocalDate.now()) ? "Удалить истёкшее предложение?" : "Удалить предложение?";
             message = identity(o) + (o.end.isEmpty() ? "" : "\nПо " + Book.show(o.end));
-        } else {
+        } else if (onlyExpired) {
             title = "Удалить все истёкшие предложения?";
             message = "Действующие, будущие и записи без даты окончания останутся.";
+        } else {
+            title = "Удалить выбранные предложения?";
+            StringBuilder rows=new StringBuilder();
+            for (Offer o:selected) {
+                if (rows.length()>0) rows.append("\n\n");
+                rows.append(identity(o));
+                String period=Book.compactPeriod(o,LocalDate.now());
+                if (!period.isEmpty()) rows.append("\n").append(period);
+            }
+            message=rows.toString();
         }
         message += "\n\nПредложений к удалению — " + count + ". Отменить удаление будет нельзя.";
         AlertDialog dialog = new AlertDialog.Builder(activity)

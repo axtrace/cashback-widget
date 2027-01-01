@@ -39,6 +39,10 @@ final class Book {
     }
 
     static Offer validated(Offer input) {
+        return checked(input, false);
+    }
+
+    static Offer checked(Offer input, boolean draft) {
         Offer o = input.copy();
         o.bank = o.bank.trim();
         o.card = o.card.trim();
@@ -46,13 +50,18 @@ final class Book {
         o.condition = o.condition.trim();
         if (o.bank.isEmpty() || o.category.isEmpty())
             throw new IllegalArgumentException("Укажите банк и категорию");
-        String rate = o.rate.trim().replaceFirst("\\s*%$", "").replace(',', '.');
-        if (!rate.matches("[0-9]{1,3}(\\.[0-9]{1,3})?"))
-            throw new IllegalArgumentException("Введите процент, например 5 или 2,5");
-        BigDecimal value = new BigDecimal(rate);
-        if (value.signum() <= 0 || value.compareTo(BigDecimal.valueOf(100)) > 0)
-            throw new IllegalArgumentException("Процент должен быть больше 0 и не выше 100");
-        o.rate = value.stripTrailingZeros().toPlainString();
+        if (o.rate.trim().isEmpty() && !o.rateWarning.isEmpty() && draft) {
+            o.rate = "";
+        } else {
+            String rate = o.rate.trim().replaceFirst("\\s*%$", "").replace(',', '.');
+            if (!rate.matches("[0-9]{1,3}(\\.[0-9]{1,3})?"))
+                throw new IllegalArgumentException("Введите процент, например 5 или 2,5");
+            BigDecimal value = new BigDecimal(rate);
+            if (value.signum() <= 0 || value.compareTo(BigDecimal.valueOf(100)) > 0)
+                throw new IllegalArgumentException("Процент должен быть больше 0 и не выше 100");
+            o.rate = value.stripTrailingZeros().toPlainString();
+            o.rateWarning = "";
+        }
         o.start = iso(o.start.trim());
         o.end = iso(o.end.trim());
         if (before(o.end, o.start)) throw new IllegalArgumentException("Конец срока раньше начала");

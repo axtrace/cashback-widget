@@ -42,7 +42,7 @@ final class OfferEditor {
     private static final int BACK = 0xff101b2b, PANEL = 0xff192b40, INK = 0xfff4f7fb,
             MUTED = 0xffb9c9d9, ACCENT = 0xff83e4c0, BORDER = 0xff38506b, ERROR = 0xffffacaf;
     private static final int TEXT_INPUT = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
-    private static final String[] PRESETS = {"1", "3", "7", "10", "15"};
+    private static final String[] PRESETS = {"1", "3", "5", "7", "10", "15"};
     private static final int CUSTOM = PRESETS.length;
 
     static void show(Activity activity, List<Offer> saved, Offer original, Consumer<Offer> apply) {
@@ -323,7 +323,7 @@ final class OfferEditor {
         view.setText(value);
         view.setTextSize(sp);
         view.setTextColor(color);
-        if (bold) view.setTypeface(Typeface.DEFAULT_BOLD);
+        if (bold) view.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         return view;
     }
 
@@ -348,7 +348,7 @@ final class OfferEditor {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
         shape.setCornerRadius(dp(radius));
-        if (stroke != 0) shape.setStroke(dp(1), stroke);
+        if (stroke != 0) shape.setStroke(1, stroke);
         return shape;
     }
 
@@ -359,7 +359,7 @@ final class OfferEditor {
 
     private int dp(int value) { return Math.round(context.getResources().getDisplayMetrics().density * value); }
 
-    private static final class CategorySuggestions extends ArrayAdapter<String> {
+    static final class CategorySuggestions extends ArrayAdapter<String> {
         CategorySuggestions(Context context) { super(context, android.R.layout.simple_dropdown_item_1line); }
 
         private final Filter categoryFilter = new Filter() {

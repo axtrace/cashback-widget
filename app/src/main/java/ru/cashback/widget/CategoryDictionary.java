@@ -119,6 +119,85 @@ final class CategoryDictionary {
         return canonical==null?typed:canonical;
     }
 
+    // Сходство используется только для черновика OCR. Поиск и ручной ввод
+    // не меняют пользовательские названия. Сравниваем целые названия и синонимы.
+    private static final Pattern RUS=Pattern.compile("[а-я]");
+    private static final Pattern PLAIN=Pattern.compile("[а-яa-z]+(?:[ -][а-яa-z]+)*");
+
+    private static String visualKey(String text) {
+        if (!RUS.matcher(text).find()) return text;
+        String latin="acekmoptyx0", russian="асекмортухо";
+        StringBuilder out=new StringBuilder(text);
+        for (int i=0;i<text.length();i++) {
+            int pos=latin.indexOf(text.charAt(i));
+            if (pos>=0 && (text.charAt(i)!='0' ||
+                    (i>0 && i+1<text.length() && Character.isLetter(text.charAt(i-1))
+                            && Character.isLetter(text.charAt(i+1)))))
+                out.setCharAt(i,russian.charAt(pos));
+        }
+        return out.toString();
+    }
+
+    // Вставка, удаление, замена или перестановка двух соседних букв.
+    private static int distance(String a,String b) {
+        int[] earlier=new int[b.length()+1], last=new int[b.length()+1], row=new int[b.length()+1];
+        for (int j=0;j<=b.length();j++) last[j]=j;
+        for (int i=1;i<=a.length();i++) {
+            row[0]=i;
+            for (int j=1;j<=b.length();j++) {
+                int change=a.charAt(i-1)==b.charAt(j-1)?0:1;
+                row[j]=Math.min(last[j-1]+change,Math.min(row[j-1],last[j])+1);
+                if (i>=2 && j>=2 && a.charAt(i-1)==b.charAt(j-2) && a.charAt(i-2)==b.charAt(j-1))
+                    row[j]=Math.min(row[j],earlier[j-2]+1);
+            }
+            int[] tmp=earlier; earlier=last; last=row; row=tmp;
+        }
+        return last[b.length()];
+    }
+
+    static String ocrName(String original) {
+        if (original==null || original.length()>80) return original;
+        String query=visualKey(key(original));
+        String exact=EXACT.get(query);
+        if (exact!=null) return exact;
+        // Не отбрасываем части названия, тарифы, знаки +, номера и условия.
+        if (query.length()<5 || !PLAIN.matcher(query).matches()) return original;
+        String best=null;
+        int closest=3, next=3;
+        for (Map.Entry<String,List<String>> group:SEARCH_KEYS.entrySet()) {
+            int score=3;
+            for (String alias:group.getValue()) {
+                int length=Math.min(query.length(),alias.length());
+                int limit=length>=11?2:length>=5?1:0;
+                if (limit==0 || Math.abs(query.length()-alias.length())>limit) continue;
+                // Сохраняем состав фразы. Склейку слов принимаем лишь при точных буквах.
+                if (query.chars().filter(c->c==' ').count()!=alias.chars().filter(c->c==' ').count()
+                        && !query.replace(" ","").equals(alias.replace(" ",""))) continue;
+                // Короткое слово с дополнительным окончанием может быть отдельным брендом.
+                if (alias.length()<=6 && query.length()>alias.length() && query.startsWith(alias)) continue;
+                int edits=distance(query,alias);
+                if (edits<=limit) score=Math.min(score,edits);
+            }
+            if (score<closest) {
+                next=closest;
+                closest=score;
+                best=group.getKey();
+            } else next=Math.min(next,score);
+        }
+        return best!=null && closest<next?best:original;
+    }
+
+    static boolean recognizesOcr(String text) {
+        return EXACT.containsKey(key(ocrName(text)));
+    }
+
+    static void normalizeOcr(Offer offer) {
+        if (!"Категория".equals(offer.kind) || Book.merchant(offer.category)) return;
+        String corrected=ocrName(offer.category);
+        if (!corrected.equals(normalize(offer.category))) offer.ocrOriginal=offer.category;
+        offer.category=corrected;
+    }
+
     static List<String> suggestions(String typed) {
         String query=key(typed);
         if (query.isEmpty()) return new ArrayList<>(SEARCH_KEYS.keySet());

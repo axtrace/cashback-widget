@@ -35,7 +35,7 @@ final class Batch {
             if (o.start.isEmpty()) o.start=start;
             if (o.end.isEmpty()) o.end=end;
             if (!o.end.isEmpty()) o.condition=o.condition.replaceFirst("(?: · )?В [а-яё]+ · уточните год$","");
-            next.add(Book.validated(o));
+            next.add(Book.checked(o,true));
         }
         return next;
     }
